@@ -9,6 +9,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="config.js"></script>
   <style>
     .template-container {
@@ -175,7 +176,7 @@
             <button onclick="deleteSelectedLinks()" class="bg-red-600 text-white px-4 py-2 rounded font-semibold hover:bg-red-700 text-sm shadow">Eliminar Seleccionados</button>
             <button onclick="setActiveSelected(true)" class="bg-green-600 text-white px-4 py-2 rounded font-semibold hover:bg-green-700 text-sm shadow">Activar Seleccionados</button>
             <button onclick="setActiveSelected(false)" class="bg-gray-600 text-white px-4 py-2 rounded font-semibold hover:bg-gray-700 text-sm shadow">Desactivar Seleccionados</button>
-            <button onclick="openBatchZipModal()" class="bg-purple-600 text-white px-4 py-2 rounded font-semibold hover:bg-purple-700 text-sm shadow">📦 Descargar ZIP</button>
+            <button onclick="openBatchZipModal()" class="bg-purple-600 text-white px-4 py-2 rounded font-semibold hover:bg-purple-700 text-sm shadow">📦 Exportar ZIP / PDF</button>
             <button onclick="exportLinksCsv()" class="bg-teal-600 text-white px-4 py-2 rounded font-semibold hover:bg-teal-700 text-sm shadow">📊 Exportar CSV</button>
             <button onclick="loadLinks()" class="bg-blue-600 text-white px-4 py-2 rounded font-semibold hover:bg-blue-700 text-sm shadow flex items-center gap-1">
               🔄 Actualizar
@@ -444,33 +445,44 @@
     </div>
   </div>
 
-  <!-- MODAL DESCARGA MASIVA EN ZIP (SELECCIONADOS O POR CUPO DE CONSECUTIVO) -->
+  <!-- MODAL DESCARGA MASIVA EN ZIP O PDF (4 POR HOJA CARTA) -->
   <div id="batchZipModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
     <div class="bg-white p-6 rounded-lg max-w-md w-full shadow-xl">
       <div class="flex justify-between items-center mb-3 border-b pb-2">
-        <h3 class="text-lg font-bold text-gray-800">Descargar Placas en ZIP</h3>
+        <h3 class="text-lg font-bold text-gray-800">Exportar Placas (ZIP o PDF Carta)</h3>
         <button type="button" onclick="closeBatchZipModal()" class="text-gray-400 hover:text-gray-700 text-2xl leading-none px-1">&times;</button>
       </div>
       <p class="text-xs text-gray-500 mb-4">
-        Genera todas las placas en un único archivo <b>.zip</b>. Cada imagen se guarda con el nombre de su código corto (ej. <span class="font-mono">abc123.png</span>).
+        Genera un <b>.zip</b> con PNGs nombrados como <span class="font-mono">codigoCorto.png</span> o un <b>.pdf</b> en hoja Carta a <b>4 placas por hoja</b> (2×2, margen 5 mm y líneas de corte suaves).
       </p>
 
       <div class="space-y-4 text-sm">
-        <div>
-          <label for="zipSketchSelect" class="block font-semibold text-gray-700 mb-1">1. Boceto a utilizar (con su configuración guardada)</label>
-          <select id="zipSketchSelect" class="w-full p-2 border rounded bg-white font-mono text-gray-800">
-            <option value="1">boceto1.jpg</option>
-            <option value="2">boceto2.jpg</option>
-            <option value="3">boceto3.jpg</option>
-            <option value="4">boceto4.jpg</option>
-            <option value="5">boceto5.jpg</option>
-            <option value="6">boceto6.jpg</option>
-            <option value="7">boceto7.jpg</option>
-            <option value="8">boceto8.jpg</option>
-            <option value="9">boceto9.jpg</option>
-            <option value="10">boceto10.jpg</option>
-            <option value="11">boceto11.jpg</option>
-          </select>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="zipSketchSelect" class="block font-semibold text-gray-700 mb-1">1. Boceto</label>
+            <select id="zipSketchSelect" class="w-full p-2 border rounded bg-white font-mono text-gray-800">
+              <option value="1">boceto1.jpg</option>
+              <option value="2">boceto2.jpg</option>
+              <option value="3">boceto3.jpg</option>
+              <option value="4">boceto4.jpg</option>
+              <option value="5">boceto5.jpg</option>
+              <option value="6">boceto6.jpg</option>
+              <option value="7">boceto7.jpg</option>
+              <option value="8">boceto8.jpg</option>
+              <option value="9">boceto9.jpg</option>
+              <option value="10">boceto10.jpg</option>
+              <option value="11">boceto11.jpg</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="pdfOrientationSelect" class="block font-semibold text-gray-700 mb-1">Hoja Carta (PDF)</label>
+            <select id="pdfOrientationSelect" class="w-full p-2 border rounded bg-white text-gray-800">
+              <option value="auto" selected>Automática (según boceto)</option>
+              <option value="portrait">Vertical (Carta)</option>
+              <option value="landscape">Horizontal (Carta)</option>
+            </select>
+          </div>
         </div>
 
         <div class="space-y-2">
@@ -517,14 +529,17 @@
           </div>
         </div>
 
-        <div class="flex flex-col gap-2 pt-1">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
           <button type="button" id="zipStartBtn" onclick="startBatchZipDownload()" class="bg-purple-600 text-white py-2.5 rounded font-bold hover:bg-purple-700 disabled:opacity-40 disabled:cursor-not-allowed">
-            📦 Generar y Descargar ZIP
+            📦 Descargar ZIP
           </button>
-          <button type="button" id="zipCancelBtn" onclick="closeBatchZipModal()" class="bg-gray-500 text-white py-2 rounded font-semibold hover:bg-gray-600">
-            Cerrar
+          <button type="button" id="pdfStartBtn" onclick="startBatchPdfDownload()" class="bg-rose-600 text-white py-2.5 rounded font-bold hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed">
+            🖨️ Descargar PDF (4/hoja)
           </button>
         </div>
+        <button type="button" id="zipCancelBtn" onclick="closeBatchZipModal()" class="w-full bg-gray-500 text-white py-2 rounded font-semibold hover:bg-gray-600">
+          Cerrar
+        </button>
       </div>
     </div>
   </div>
@@ -670,7 +685,7 @@
     // Déjalo vacío ("") para usar automáticamente la URL actual del navegador,
     // o escribe tu dominio/ruta base, por ejemplo: "https://tu-dominio.com/"
     // =========================================================================
-    const CUSTOM_BASE_URL = "https://opinanfc.com/";
+    const CUSTOM_BASE_URL = "";
 
     function resolveBaseUrl() {
       const override = String(CUSTOM_BASE_URL || "").trim();
@@ -2326,10 +2341,10 @@
     }
 
     // =========================================================================
-    // DESCARGA MASIVA EN ZIP (SELECCIONADOS O POR CUPO DE CONSECUTIVO)
+    // DESCARGA MASIVA EN ZIP Y PDF (4 POR HOJA CARTA)
     // =========================================================================
-    let zipCancelled = false;
-    let zipRunning = false;
+    let batchCancelled = false;
+    let batchRunning = false;
 
     function getSelectedLinkRecords() {
       const checkedIds = new Set(
@@ -2356,19 +2371,17 @@
 
     function openBatchZipModal() {
       if (allLinksData.length === 0) {
-        return alert("No hay enlaces cargados para descargar.");
-      }
-      if (typeof JSZip === "undefined") {
-        return alert("No se cargó la librería JSZip. Verifica tu conexión a internet y recarga la página.");
+        return alert("No hay enlaces cargados para exportar.");
       }
 
-      zipCancelled = false;
-      zipRunning = false;
+      batchCancelled = false;
+      batchRunning = false;
 
       const selected = getSelectedLinkRecords();
       const maxSeq = allLinksData.reduce((m, l) => Math.max(m, l.consecutive || 0), 1);
 
       document.getElementById("zipSketchSelect").value = String(sketchRegistry.activeSketch || 1);
+      document.getElementById("pdfOrientationSelect").value = "auto";
       document.getElementById("zipSelectedHint").textContent = `${selected.length} enlace(s) seleccionado(s) en la vista actual`;
       document.getElementById("zipTotalRangeHint").textContent = `Rango disponible en el sistema: #1 al #${maxSeq}`;
 
@@ -2390,16 +2403,21 @@
 
       document.getElementById("zipProgressWrap").classList.add("hidden");
       document.getElementById("zipProgressBar").style.width = "0%";
-      document.getElementById("zipStartBtn").disabled = false;
+      setBatchButtonsDisabled(false);
       document.getElementById("zipCancelBtn").textContent = "Cerrar";
 
       updateZipModeUI();
       document.getElementById("batchZipModal").classList.remove("hidden");
     }
 
+    function setBatchButtonsDisabled(disabled) {
+      document.getElementById("zipStartBtn").disabled = disabled;
+      document.getElementById("pdfStartBtn").disabled = disabled;
+    }
+
     function closeBatchZipModal() {
-      if (zipRunning) {
-        zipCancelled = true;
+      if (batchRunning) {
+        batchCancelled = true;
         return;
       }
       document.getElementById("batchZipModal").classList.add("hidden");
@@ -2417,15 +2435,15 @@
     function updateZipSummary() {
       const list = getZipTargetLinks();
       const summary = document.getElementById("zipSummaryBox");
-      const btn = document.getElementById("zipStartBtn");
       if (list.length === 0) {
         summary.textContent = "No hay enlaces en la selección o cupo indicado.";
-        btn.disabled = true;
+        setBatchButtonsDisabled(true);
       } else {
+        const sheets = Math.ceil(list.length / 4);
         const first = list[0];
         const last = list[list.length - 1];
-        summary.textContent = `Se empacarán ${list.length} placa(s) (#${first.consecutive} a #${last.consecutive}) nombradas por su código corto.`;
-        btn.disabled = false;
+        summary.textContent = `Se incluirán ${list.length} placa(s) (#${first.consecutive} a #${last.consecutive}) · ${sheets} hoja(s) Carta en PDF (4/hoja).`;
+        setBatchButtonsDisabled(false);
       }
     }
 
@@ -2438,8 +2456,20 @@
       });
     }
 
+    function buildOutputFilename(extension, sketchNum, targets) {
+      const modeEl = document.querySelector('input[name="zipMode"]:checked');
+      const isRange = modeEl && modeEl.value === "range";
+      if (isRange) {
+        return `placas-${targets[0].consecutive}-a-${targets[targets.length - 1].consecutive}-boceto${sketchNum}.${extension}`;
+      }
+      return `placas-seleccionadas-${targets.length}-boceto${sketchNum}.${extension}`;
+    }
+
     async function startBatchZipDownload() {
-      if (zipRunning) return;
+      if (batchRunning) return;
+      if (typeof JSZip === "undefined") {
+        return alert("No se cargó la librería JSZip. Verifica tu conexión a internet y recarga la página.");
+      }
       const targets = getZipTargetLinks();
       if (!targets.length) return alert("No hay enlaces para generar.");
 
@@ -2453,17 +2483,16 @@
         return alert(err.message);
       }
 
-      zipRunning = true;
-      zipCancelled = false;
+      batchRunning = true;
+      batchCancelled = false;
 
-      const startBtn = document.getElementById("zipStartBtn");
       const cancelBtn = document.getElementById("zipCancelBtn");
       const progressWrap = document.getElementById("zipProgressWrap");
       const progressText = document.getElementById("zipProgressText");
       const progressPct = document.getElementById("zipProgressPct");
       const progressBar = document.getElementById("zipProgressBar");
 
-      startBtn.disabled = true;
+      setBatchButtonsDisabled(true);
       cancelBtn.textContent = "Cancelar proceso";
       progressWrap.classList.remove("hidden");
 
@@ -2474,12 +2503,12 @@
 
       try {
         for (let i = 0; i < total; i++) {
-          if (zipCancelled) break;
+          if (batchCancelled) break;
           const link = targets[i];
           const shortUrl = `${baseUrl}?r=${encodeURIComponent(link.shortCode)}`;
 
           const pct = Math.round(((i + 1) / total) * 100);
-          progressText.textContent = `Generando ${i + 1} de ${total} (${link.shortCode}.png)...`;
+          progressText.textContent = `Generando ZIP ${i + 1} de ${total} (${link.shortCode}.png)...`;
           progressPct.textContent = `${pct}%`;
           progressBar.style.width = `${pct}%`;
 
@@ -2490,7 +2519,7 @@
           await new Promise(r => setTimeout(r, 0));
         }
 
-        if (zipCancelled) {
+        if (batchCancelled) {
           progressText.textContent = "Proceso cancelado.";
           return;
         }
@@ -2498,27 +2527,186 @@
         progressText.textContent = "Empacando archivo ZIP...";
         const zipBlob = await zip.generateAsync({ type: "blob", compression: "STORE" });
 
-        const modeEl = document.querySelector('input[name="zipMode"]:checked');
-        const zipName = modeEl && modeEl.value === "range"
-          ? `placas-${targets[0].consecutive}-a-${targets[targets.length - 1].consecutive}-boceto${cfg.num}.zip`
-          : `placas-seleccionadas-${targets.length}-boceto${cfg.num}.zip`;
-
         const a = document.createElement("a");
         a.href = URL.createObjectURL(zipBlob);
-        a.download = zipName;
+        a.download = buildOutputFilename("zip", cfg.num, targets);
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 
-        progressText.textContent = `¡Listo! Se descargaron ${total} placas.`;
+        progressText.textContent = `¡Listo! Se descargaron ${total} placas en ZIP.`;
       } catch (err) {
         console.error(err);
         alert("Error generando el ZIP: " + (err.message || err));
       } finally {
-        zipRunning = false;
-        startBtn.disabled = false;
+        batchRunning = false;
         cancelBtn.textContent = "Cerrar";
+        updateZipSummary();
+      }
+    }
+
+    // =========================================================================
+    // GENERACIÓN DE PDF CARTA (4 PLACAS POR HOJA · MARGEN 5 MM · LÍNEAS CORTE)
+    // =========================================================================
+    function resolveCartaOrientation(modeValue, imgWidth, imgHeight) {
+      if (modeValue === "portrait" || modeValue === "landscape") {
+        return modeValue;
+      }
+      return imgWidth > imgHeight ? "landscape" : "portrait";
+    }
+
+    function drawCartaCutGuides(doc, pageW, pageH, outerMarginMm) {
+      const halfW = pageW / 2;
+      const halfH = pageH / 2;
+      const tickLen = 3.5;
+
+      doc.saveGraphicsState();
+      doc.setDrawColor(204, 204, 204); // #CCCCCC gris muy suave
+      doc.setLineWidth(0.25);
+      doc.setLineDashPattern([1.5, 1.5], 0);
+
+      // Línea divisoria vertical central (entre columna izq y der)
+      doc.line(halfW, outerMarginMm, halfW, pageH - outerMarginMm);
+
+      // Línea divisoria horizontal central (entre fila superior e inferior)
+      doc.line(outerMarginMm, halfH, pageW - outerMarginMm, halfH);
+
+      // Marcas de corte sutiles en los bordes exteriores alineadas con los ejes centrales
+      doc.setLineDashPattern([], 0);
+      doc.line(halfW, 0, halfW, tickLen);
+      doc.line(halfW, pageH - tickLen, halfW, pageH);
+      doc.line(0, halfH, tickLen, halfH);
+      doc.line(pageW - tickLen, halfH, pageW, halfH);
+
+      doc.restoreGraphicsState();
+    }
+
+    function computeQuadrantFitRect(quadX, quadY, quadW, quadH, padMm, imgRatio) {
+      const availW = Math.max(10, quadW - padMm * 2);
+      const availH = Math.max(10, quadH - padMm * 2);
+      const availRatio = availW / availH;
+
+      let drawW, drawH;
+      if (imgRatio > availRatio) {
+        drawW = availW;
+        drawH = availW / imgRatio;
+      } else {
+        drawH = availH;
+        drawW = availH * imgRatio;
+      }
+
+      const drawX = quadX + (quadW - drawW) / 2;
+      const drawY = quadY + (quadH - drawH) / 2;
+      return { drawX, drawY, drawW, drawH };
+    }
+
+    async function startBatchPdfDownload() {
+      if (batchRunning) return;
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        return alert("No se cargó la librería jsPDF. Verifica tu conexión a internet y recarga la página.");
+      }
+      const targets = getZipTargetLinks();
+      if (!targets.length) return alert("No hay enlaces para generar el PDF.");
+
+      const sketchNum = Number(document.getElementById("zipSketchSelect").value) || 1;
+      const orientPref = document.getElementById("pdfOrientationSelect").value || "auto";
+      const cfg = sketchRegistry.sketches[sketchNum] || baseSketchPreset(sketchNum);
+
+      let templateImg;
+      try {
+        templateImg = await loadSketchImageElement(cfg);
+      } catch (err) {
+        return alert(err.message);
+      }
+
+      batchRunning = true;
+      batchCancelled = false;
+
+      const cancelBtn = document.getElementById("zipCancelBtn");
+      const progressWrap = document.getElementById("zipProgressWrap");
+      const progressText = document.getElementById("zipProgressText");
+      const progressPct = document.getElementById("zipProgressPct");
+      const progressBar = document.getElementById("zipProgressBar");
+
+      setBatchButtonsDisabled(true);
+      cancelBtn.textContent = "Cancelar proceso";
+      progressWrap.classList.remove("hidden");
+
+      const natW = templateImg.naturalWidth || 1200;
+      const natH = templateImg.naturalHeight || 1600;
+      const imgRatio = natW / natH;
+      const orientation = resolveCartaOrientation(orientPref, natW, natH);
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({
+        orientation,
+        unit: "mm",
+        format: "letter",
+        compress: true
+      });
+
+      const pageW = doc.internal.pageSize.getWidth();
+      const pageH = doc.internal.pageSize.getHeight();
+      const outerMarginMm = 5;
+      const halfW = pageW / 2;
+      const halfH = pageH / 2;
+
+      const quadrants = [
+        { x: 0,     y: 0,     w: halfW, h: halfH },
+        { x: halfW, y: 0,     w: halfW, h: halfH },
+        { x: 0,     y: halfH, w: halfW, h: halfH },
+        { x: halfW, y: halfH, w: halfW, h: halfH }
+      ];
+
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      const total = targets.length;
+
+      try {
+        drawCartaCutGuides(doc, pageW, pageH, outerMarginMm);
+
+        for (let i = 0; i < total; i++) {
+          if (batchCancelled) break;
+          const slotInPage = i % 4;
+          if (i > 0 && slotInPage === 0) {
+            doc.addPage("letter", orientation);
+            drawCartaCutGuides(doc, pageW, pageH, outerMarginMm);
+          }
+
+          const link = targets[i];
+          const shortUrl = `${baseUrl}?r=${encodeURIComponent(link.shortCode)}`;
+
+          const pct = Math.round(((i + 1) / total) * 100);
+          progressText.textContent = `Armando PDF ${i + 1} de ${total} (${link.shortCode})...`;
+          progressPct.textContent = `${pct}%`;
+          progressBar.style.width = `${pct}%`;
+
+          await drawTemplateToCanvas(canvas, ctx, templateImg, cfg, shortUrl, link.shortCode);
+          const jpegDataUrl = canvas.toDataURL("image/jpeg", 0.92);
+
+          const q = quadrants[slotInPage];
+          const rect = computeQuadrantFitRect(q.x, q.y, q.w, q.h, outerMarginMm, imgRatio);
+          doc.addImage(jpegDataUrl, "JPEG", rect.drawX, rect.drawY, rect.drawW, rect.drawH, undefined, "FAST");
+
+          await new Promise(r => setTimeout(r, 0));
+        }
+
+        if (batchCancelled) {
+          progressText.textContent = "Proceso cancelado.";
+          return;
+        }
+
+        progressText.textContent = "Guardando documento PDF...";
+        doc.save(buildOutputFilename("pdf", cfg.num, targets));
+        progressText.textContent = `¡Listo! Se descargó el PDF con ${total} placa(s) (${Math.ceil(total / 4)} hoja(s) Carta).`;
+      } catch (err) {
+        console.error(err);
+        alert("Error generando el PDF: " + (err.message || err));
+      } finally {
+        batchRunning = false;
+        cancelBtn.textContent = "Cerrar";
+        updateZipSummary();
       }
     }
   </script>
