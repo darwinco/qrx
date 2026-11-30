@@ -445,101 +445,221 @@
     </div>
   </div>
 
-  <!-- MODAL DESCARGA MASIVA EN ZIP O PDF (4 POR HOJA CARTA) -->
-  <div id="batchZipModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-    <div class="bg-white p-6 rounded-lg max-w-md w-full shadow-xl">
+  <!-- MODAL DESCARGA MASIVA EN ZIP O PDF (COMPOSICIÓN VISUAL DE 4 CUADRANTES) -->
+  <div id="batchZipModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50 overflow-y-auto">
+    <div class="bg-white p-6 rounded-lg max-w-3xl w-full shadow-xl my-auto">
       <div class="flex justify-between items-center mb-3 border-b pb-2">
-        <h3 class="text-lg font-bold text-gray-800">Exportar Placas (ZIP o PDF Carta)</h3>
+        <h3 class="text-lg font-bold text-gray-800">Exportar Placas (ZIP o PDF Hoja Carta)</h3>
         <button type="button" onclick="closeBatchZipModal()" class="text-gray-400 hover:text-gray-700 text-2xl leading-none px-1">&times;</button>
       </div>
       <p class="text-xs text-gray-500 mb-4">
-        Genera un <b>.zip</b> con PNGs nombrados como <span class="font-mono">codigoCorto.png</span> o un <b>.pdf</b> en hoja Carta a <b>4 placas por hoja</b> (2×2, margen 5 mm y líneas de corte suaves).
+        Genera un <b>.zip</b> con PNGs (<span class="font-mono">codigoCorto.png</span>) o un <b>.pdf</b> en hoja Carta configurando visualmente de <b>1 a 4 cuadrantes</b> con sus bocetos y ajustes guardados (margen 5 mm y líneas guía suaves).
       </p>
 
-      <div class="space-y-4 text-sm">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label for="zipSketchSelect" class="block font-semibold text-gray-700 mb-1">1. Boceto</label>
-            <select id="zipSketchSelect" class="w-full p-2 border rounded bg-white font-mono text-gray-800">
-              <option value="1">boceto1.jpg</option>
-              <option value="2">boceto2.jpg</option>
-              <option value="3">boceto3.jpg</option>
-              <option value="4">boceto4.jpg</option>
-              <option value="5">boceto5.jpg</option>
-              <option value="6">boceto6.jpg</option>
-              <option value="7">boceto7.jpg</option>
-              <option value="8">boceto8.jpg</option>
-              <option value="9">boceto9.jpg</option>
-              <option value="10">boceto10.jpg</option>
-              <option value="11">boceto11.jpg</option>
-            </select>
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-5 text-sm">
+        <!-- COLUMNA IZQUIERDA: DISEÑO VISUAL DE LA HOJA CARTA (2x2) -->
+        <div class="md:col-span-7 bg-gray-50 p-3.5 rounded-lg border space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-semibold text-gray-800">1. Composición de la hoja Carta (1 a 4 espacios)</span>
+            <button type="button" onclick="applySlot1SketchToAll()" class="text-xs bg-indigo-100 hover:bg-indigo-200 text-indigo-800 px-2.5 py-1 rounded font-semibold">
+              Igualar los 4 al Cuadrante 1
+            </button>
           </div>
 
-          <div>
-            <label for="pdfOrientationSelect" class="block font-semibold text-gray-700 mb-1">Hoja Carta (PDF)</label>
-            <select id="pdfOrientationSelect" class="w-full p-2 border rounded bg-white text-gray-800">
-              <option value="auto" selected>Automática (según boceto)</option>
-              <option value="portrait">Vertical (Carta)</option>
-              <option value="landscape">Horizontal (Carta)</option>
-            </select>
+          <div class="grid grid-cols-2 gap-2.5">
+            <!-- CUADRANTE 1 -->
+            <div id="slotCard-0" class="bg-white border-2 border-purple-300 rounded-lg p-2 space-y-1.5 transition">
+              <div class="flex items-center justify-between">
+                <label class="inline-flex items-center gap-1.5 text-xs font-bold text-gray-800 cursor-pointer">
+                  <input type="checkbox" id="slotEnabled-0" checked onchange="togglePdfSlot(0, this.checked)" class="rounded text-purple-600">
+                  <span>Cuadrante 1</span>
+                </label>
+                <span id="slotOrderBadge-0" class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 font-semibold">Enlace #1</span>
+              </div>
+              <div id="slotThumbWrap-0" class="relative w-full h-28 bg-gray-100 rounded border overflow-hidden flex items-center justify-center">
+                <img id="slotThumbImg-0" src="boceto1.jpg" alt="Boceto Cuadrante 1" class="max-h-full max-w-full object-contain">
+                <div id="slotThumbQr-0" class="absolute bg-white/95 border border-blue-400 flex items-center justify-center text-[9px] font-mono font-bold text-blue-700" style="transform: translate(-50%, -50%);">QR</div>
+                <span id="slotThumbCode-0" class="absolute font-mono font-bold text-[10px] leading-none whitespace-nowrap" style="transform: translate(-50%, -50%);">abc12</span>
+              </div>
+              <select id="slotSketch-0" onchange="changePdfSlotSketch(0, this.value)" class="w-full p-1.5 border rounded bg-white text-xs font-mono text-gray-800">
+                <option value="1">boceto1.jpg</option>
+                <option value="2">boceto2.jpg</option>
+                <option value="3">boceto3.jpg</option>
+                <option value="4">boceto4.jpg</option>
+                <option value="5">boceto5.jpg</option>
+                <option value="6">boceto6.jpg</option>
+                <option value="7">boceto7.jpg</option>
+                <option value="8">boceto8.jpg</option>
+                <option value="9">boceto9.jpg</option>
+                <option value="10">boceto10.jpg</option>
+                <option value="11">boceto11.jpg</option>
+              </select>
+            </div>
+
+            <!-- CUADRANTE 2 -->
+            <div id="slotCard-1" class="bg-white border-2 border-purple-300 rounded-lg p-2 space-y-1.5 transition">
+              <div class="flex items-center justify-between">
+                <label class="inline-flex items-center gap-1.5 text-xs font-bold text-gray-800 cursor-pointer">
+                  <input type="checkbox" id="slotEnabled-1" checked onchange="togglePdfSlot(1, this.checked)" class="rounded text-purple-600">
+                  <span>Cuadrante 2</span>
+                </label>
+                <span id="slotOrderBadge-1" class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 font-semibold">Enlace #2</span>
+              </div>
+              <div id="slotThumbWrap-1" class="relative w-full h-28 bg-gray-100 rounded border overflow-hidden flex items-center justify-center">
+                <img id="slotThumbImg-1" src="boceto1.jpg" alt="Boceto Cuadrante 2" class="max-h-full max-w-full object-contain">
+                <div id="slotThumbQr-1" class="absolute bg-white/95 border border-blue-400 flex items-center justify-center text-[9px] font-mono font-bold text-blue-700" style="transform: translate(-50%, -50%);">QR</div>
+                <span id="slotThumbCode-1" class="absolute font-mono font-bold text-[10px] leading-none whitespace-nowrap" style="transform: translate(-50%, -50%);">abc12</span>
+              </div>
+              <select id="slotSketch-1" onchange="changePdfSlotSketch(1, this.value)" class="w-full p-1.5 border rounded bg-white text-xs font-mono text-gray-800">
+                <option value="1">boceto1.jpg</option>
+                <option value="2">boceto2.jpg</option>
+                <option value="3">boceto3.jpg</option>
+                <option value="4">boceto4.jpg</option>
+                <option value="5">boceto5.jpg</option>
+                <option value="6">boceto6.jpg</option>
+                <option value="7">boceto7.jpg</option>
+                <option value="8">boceto8.jpg</option>
+                <option value="9">boceto9.jpg</option>
+                <option value="10">boceto10.jpg</option>
+                <option value="11">boceto11.jpg</option>
+              </select>
+            </div>
+
+            <!-- CUADRANTE 3 -->
+            <div id="slotCard-2" class="bg-white border-2 border-purple-300 rounded-lg p-2 space-y-1.5 transition">
+              <div class="flex items-center justify-between">
+                <label class="inline-flex items-center gap-1.5 text-xs font-bold text-gray-800 cursor-pointer">
+                  <input type="checkbox" id="slotEnabled-2" checked onchange="togglePdfSlot(2, this.checked)" class="rounded text-purple-600">
+                  <span>Cuadrante 3</span>
+                </label>
+                <span id="slotOrderBadge-2" class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 font-semibold">Enlace #3</span>
+              </div>
+              <div id="slotThumbWrap-2" class="relative w-full h-28 bg-gray-100 rounded border overflow-hidden flex items-center justify-center">
+                <img id="slotThumbImg-2" src="boceto1.jpg" alt="Boceto Cuadrante 3" class="max-h-full max-w-full object-contain">
+                <div id="slotThumbQr-2" class="absolute bg-white/95 border border-blue-400 flex items-center justify-center text-[9px] font-mono font-bold text-blue-700" style="transform: translate(-50%, -50%);">QR</div>
+                <span id="slotThumbCode-2" class="absolute font-mono font-bold text-[10px] leading-none whitespace-nowrap" style="transform: translate(-50%, -50%);">abc12</span>
+              </div>
+              <select id="slotSketch-2" onchange="changePdfSlotSketch(2, this.value)" class="w-full p-1.5 border rounded bg-white text-xs font-mono text-gray-800">
+                <option value="1">boceto1.jpg</option>
+                <option value="2">boceto2.jpg</option>
+                <option value="3">boceto3.jpg</option>
+                <option value="4">boceto4.jpg</option>
+                <option value="5">boceto5.jpg</option>
+                <option value="6">boceto6.jpg</option>
+                <option value="7">boceto7.jpg</option>
+                <option value="8">boceto8.jpg</option>
+                <option value="9">boceto9.jpg</option>
+                <option value="10">boceto10.jpg</option>
+                <option value="11">boceto11.jpg</option>
+              </select>
+            </div>
+
+            <!-- CUADRANTE 4 -->
+            <div id="slotCard-3" class="bg-white border-2 border-purple-300 rounded-lg p-2 space-y-1.5 transition">
+              <div class="flex items-center justify-between">
+                <label class="inline-flex items-center gap-1.5 text-xs font-bold text-gray-800 cursor-pointer">
+                  <input type="checkbox" id="slotEnabled-3" checked onchange="togglePdfSlot(3, this.checked)" class="rounded text-purple-600">
+                  <span>Cuadrante 4</span>
+                </label>
+                <span id="slotOrderBadge-3" class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 font-semibold">Enlace #4</span>
+              </div>
+              <div id="slotThumbWrap-3" class="relative w-full h-28 bg-gray-100 rounded border overflow-hidden flex items-center justify-center">
+                <img id="slotThumbImg-3" src="boceto1.jpg" alt="Boceto Cuadrante 4" class="max-h-full max-w-full object-contain">
+                <div id="slotThumbQr-3" class="absolute bg-white/95 border border-blue-400 flex items-center justify-center text-[9px] font-mono font-bold text-blue-700" style="transform: translate(-50%, -50%);">QR</div>
+                <span id="slotThumbCode-3" class="absolute font-mono font-bold text-[10px] leading-none whitespace-nowrap" style="transform: translate(-50%, -50%);">abc12</span>
+              </div>
+              <select id="slotSketch-3" onchange="changePdfSlotSketch(3, this.value)" class="w-full p-1.5 border rounded bg-white text-xs font-mono text-gray-800">
+                <option value="1">boceto1.jpg</option>
+                <option value="2">boceto2.jpg</option>
+                <option value="3">boceto3.jpg</option>
+                <option value="4">boceto4.jpg</option>
+                <option value="5">boceto5.jpg</option>
+                <option value="6">boceto6.jpg</option>
+                <option value="7">boceto7.jpg</option>
+                <option value="8">boceto8.jpg</option>
+                <option value="9">boceto9.jpg</option>
+                <option value="10">boceto10.jpg</option>
+                <option value="11">boceto11.jpg</option>
+              </select>
+            </div>
           </div>
+
+          <p class="text-[11px] text-gray-500">
+            Cada cuadrante usa las coordenadas y ajustes guardados de su boceto. En <b>ZIP</b> se usa el boceto del primer cuadrante activo.
+          </p>
         </div>
 
-        <div class="space-y-2">
-          <span class="block font-semibold text-gray-700">2. ¿Qué enlaces incluir?</span>
-
-          <label class="flex items-start gap-2 p-2.5 border rounded cursor-pointer hover:bg-gray-50">
-            <input type="radio" name="zipMode" value="selected" onchange="updateZipModeUI()" class="mt-0.5 text-purple-600">
+        <!-- COLUMNA DERECHA: ENLACES, ORIENTACIÓN Y DESCARGA -->
+        <div class="md:col-span-5 flex flex-col justify-between space-y-3">
+          <div class="space-y-3">
             <div>
-              <span class="font-semibold text-gray-800">Enlace(s) seleccionado(s) en la tabla</span>
-              <p id="zipSelectedHint" class="text-xs text-gray-500">0 seleccionado(s)</p>
+              <label for="pdfOrientationSelect" class="block font-semibold text-gray-700 mb-1">2. Orientación Hoja Carta (PDF)</label>
+              <select id="pdfOrientationSelect" class="w-full p-2 border rounded bg-white text-gray-800">
+                <option value="auto" selected>Automática (según bocetos activos)</option>
+                <option value="portrait">Vertical (Carta)</option>
+                <option value="landscape">Horizontal (Carta)</option>
+              </select>
             </div>
-          </label>
 
-          <label class="flex items-start gap-2 p-2.5 border rounded cursor-pointer hover:bg-gray-50">
-            <input type="radio" name="zipMode" value="range" checked onchange="updateZipModeUI()" class="mt-0.5 text-purple-600">
-            <div class="w-full">
-              <span class="font-semibold text-gray-800">Por cupo de consecutivo</span>
-              <p id="zipTotalRangeHint" class="text-xs text-gray-500 mb-2">Disponibles: #1 al #1</p>
-              <div id="zipRangeInputs" class="grid grid-cols-2 gap-2">
-                <label class="flex flex-col text-xs text-gray-600">
-                  <span>Desde (#)</span>
-                  <input type="number" id="zipFromSeq" min="1" value="1" oninput="updateZipSummary()" class="mt-1 p-1.5 border rounded font-mono text-gray-800">
-                </label>
-                <label class="flex flex-col text-xs text-gray-600">
-                  <span>Hasta (#)</span>
-                  <input type="number" id="zipToSeq" min="1" value="100" oninput="updateZipSummary()" class="mt-1 p-1.5 border rounded font-mono text-gray-800">
-                </label>
+            <div class="space-y-2">
+              <span class="block font-semibold text-gray-700">3. ¿Qué enlaces incluir?</span>
+
+              <label class="flex items-start gap-2 p-2.5 border rounded cursor-pointer hover:bg-gray-50">
+                <input type="radio" name="zipMode" value="selected" onchange="updateZipModeUI()" class="mt-0.5 text-purple-600">
+                <div>
+                  <span class="font-semibold text-gray-800">Enlace(s) seleccionado(s)</span>
+                  <p id="zipSelectedHint" class="text-xs text-gray-500">0 seleccionado(s)</p>
+                </div>
+              </label>
+
+              <label class="flex items-start gap-2 p-2.5 border rounded cursor-pointer hover:bg-gray-50">
+                <input type="radio" name="zipMode" value="range" checked onchange="updateZipModeUI()" class="mt-0.5 text-purple-600">
+                <div class="w-full">
+                  <span class="font-semibold text-gray-800">Por cupo de consecutivo</span>
+                  <p id="zipTotalRangeHint" class="text-xs text-gray-500 mb-2">Disponibles: #1 al #1</p>
+                  <div id="zipRangeInputs" class="grid grid-cols-2 gap-2">
+                    <label class="flex flex-col text-xs text-gray-600">
+                      <span>Desde (#)</span>
+                      <input type="number" id="zipFromSeq" min="1" value="1" oninput="updateZipSummary()" class="mt-1 p-1.5 border rounded font-mono text-gray-800">
+                    </label>
+                    <label class="flex flex-col text-xs text-gray-600">
+                      <span>Hasta (#)</span>
+                      <input type="number" id="zipToSeq" min="1" value="100" oninput="updateZipSummary()" class="mt-1 p-1.5 border rounded font-mono text-gray-800">
+                    </label>
+                  </div>
+                </div>
+              </label>
+            </div>
+
+            <div id="zipSummaryBox" class="p-2.5 rounded bg-purple-50 border border-purple-200 text-xs text-purple-900 font-medium">
+              Se incluirán 0 placa(s).
+            </div>
+
+            <div id="zipProgressWrap" class="hidden space-y-1.5">
+              <div class="flex justify-between text-xs text-gray-600">
+                <span id="zipProgressText">Preparando...</span>
+                <span id="zipProgressPct" class="font-mono font-semibold">0%</span>
+              </div>
+              <div class="w-full bg-gray-200 rounded-full h-2.5 overflow-hidden">
+                <div id="zipProgressBar" class="bg-purple-600 h-2.5 transition-all duration-150" style="width: 0%"></div>
               </div>
             </div>
-          </label>
-        </div>
-
-        <div id="zipSummaryBox" class="p-2.5 rounded bg-purple-50 border border-purple-200 text-xs text-purple-900 font-medium">
-          Se incluirán 0 placa(s).
-        </div>
-
-        <div id="zipProgressWrap" class="hidden space-y-1.5">
-          <div class="flex justify-between text-xs text-gray-600">
-            <span id="zipProgressText">Preparando...</span>
-            <span id="zipProgressPct" class="font-mono font-semibold">0%</span>
           </div>
-          <div class="w-full bg-gray-200 rounded-full h-2.5 overflow-hidden">
-            <div id="zipProgressBar" class="bg-purple-600 h-2.5 transition-all duration-150" style="width: 0%"></div>
+
+          <div class="space-y-2 pt-1">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button type="button" id="zipStartBtn" onclick="startBatchZipDownload()" class="bg-purple-600 text-white py-2.5 px-2 rounded font-bold text-xs sm:text-sm hover:bg-purple-700 disabled:opacity-40 disabled:cursor-not-allowed">
+                📦 Descargar ZIP
+              </button>
+              <button type="button" id="pdfStartBtn" onclick="startBatchPdfDownload()" class="bg-rose-600 text-white py-2.5 px-2 rounded font-bold text-xs sm:text-sm hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed">
+                🖨️ Descargar PDF
+              </button>
+            </div>
+            <button type="button" id="zipCancelBtn" onclick="closeBatchZipModal()" class="w-full bg-gray-500 text-white py-2 rounded font-semibold hover:bg-gray-600">
+              Cerrar
+            </button>
           </div>
         </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-          <button type="button" id="zipStartBtn" onclick="startBatchZipDownload()" class="bg-purple-600 text-white py-2.5 rounded font-bold hover:bg-purple-700 disabled:opacity-40 disabled:cursor-not-allowed">
-            📦 Descargar ZIP
-          </button>
-          <button type="button" id="pdfStartBtn" onclick="startBatchPdfDownload()" class="bg-rose-600 text-white py-2.5 rounded font-bold hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed">
-            🖨️ Descargar PDF (4/hoja)
-          </button>
-        </div>
-        <button type="button" id="zipCancelBtn" onclick="closeBatchZipModal()" class="w-full bg-gray-500 text-white py-2 rounded font-semibold hover:bg-gray-600">
-          Cerrar
-        </button>
       </div>
     </div>
   </div>
@@ -685,7 +805,7 @@
     // Déjalo vacío ("") para usar automáticamente la URL actual del navegador,
     // o escribe tu dominio/ruta base, por ejemplo: "https://tu-dominio.com/"
     // =========================================================================
-    const CUSTOM_BASE_URL = "";
+    const CUSTOM_BASE_URL = "https://opinanfc.com/";
 
     function resolveBaseUrl() {
       const override = String(CUSTOM_BASE_URL || "").trim();
@@ -2038,6 +2158,9 @@
         if (!document.getElementById("qrModal").classList.contains("hidden")) {
           syncModalOverlay();
         }
+        if (!document.getElementById("batchZipModal").classList.contains("hidden")) {
+          for (let i = 0; i < 4; i++) syncSlotThumbnailOverlay(i);
+        }
       });
     }
 
@@ -2341,10 +2464,124 @@
     }
 
     // =========================================================================
-    // DESCARGA MASIVA EN ZIP Y PDF (4 POR HOJA CARTA)
+    // DESCARGA MASIVA EN ZIP Y PDF (COMPOSICIÓN VISUAL DE 4 CUADRANTES)
     // =========================================================================
     let batchCancelled = false;
     let batchRunning = false;
+
+    const pdfSheetSlots = [
+      { enabled: true, sketchNum: 1 },
+      { enabled: true, sketchNum: 1 },
+      { enabled: true, sketchNum: 1 },
+      { enabled: true, sketchNum: 1 }
+    ];
+
+    function getActivePdfSlots() {
+      const active = [];
+      for (let i = 0; i < 4; i++) {
+        if (pdfSheetSlots[i].enabled) {
+          active.push({
+            quadrantIndex: i,
+            sketchNum: pdfSheetSlots[i].sketchNum
+          });
+        }
+      }
+      return active;
+    }
+
+    function syncSlotThumbnailOverlay(slotIdx) {
+      const wrap = document.getElementById(`slotThumbWrap-${slotIdx}`);
+      const img = document.getElementById(`slotThumbImg-${slotIdx}`);
+      const qrEl = document.getElementById(`slotThumbQr-${slotIdx}`);
+      const codeEl = document.getElementById(`slotThumbCode-${slotIdx}`);
+      if (!wrap || !img || !qrEl || !codeEl) return;
+
+      const sketchNum = pdfSheetSlots[slotIdx].sketchNum;
+      const cfg = sketchRegistry.sketches[sketchNum] || baseSketchPreset(sketchNum);
+
+      const wrapW = wrap.clientWidth;
+      const wrapH = wrap.clientHeight;
+      const imgW = img.clientWidth;
+      const imgH = img.clientHeight;
+
+      if (!wrapW || !wrapH || !imgW || !imgH) return;
+
+      const offsetX = (wrapW - imgW) / 2;
+      const offsetY = (wrapH - imgH) / 2;
+
+      const qrSize = Math.max(10, imgW * cfg.qrScale);
+      qrEl.style.width = `${qrSize}px`;
+      qrEl.style.height = `${qrSize}px`;
+      qrEl.style.left = `${offsetX + imgW * cfg.qrX}px`;
+      qrEl.style.top = `${offsetY + imgH * cfg.qrY}px`;
+
+      codeEl.classList.toggle("hidden", !cfg.showCode);
+      codeEl.style.color = cfg.codeColor;
+      codeEl.style.fontSize = `${Math.max(6, Math.round(imgW * cfg.codeScale))}px`;
+      codeEl.style.left = `${offsetX + imgW * cfg.codeX}px`;
+      codeEl.style.top = `${offsetY + imgH * cfg.codeY}px`;
+    }
+
+    function renderPdfSlotCards() {
+      let activeSeq = 0;
+      for (let i = 0; i < 4; i++) {
+        const slot = pdfSheetSlots[i];
+        const cfg = sketchRegistry.sketches[slot.sketchNum] || baseSketchPreset(slot.sketchNum);
+        const card = document.getElementById(`slotCard-${i}`);
+        const chk = document.getElementById(`slotEnabled-${i}`);
+        const badge = document.getElementById(`slotOrderBadge-${i}`);
+        const sel = document.getElementById(`slotSketch-${i}`);
+        const img = document.getElementById(`slotThumbImg-${i}`);
+
+        chk.checked = slot.enabled;
+        sel.value = String(slot.sketchNum);
+        sel.disabled = !slot.enabled;
+
+        if (slot.enabled) {
+          activeSeq += 1;
+          badge.textContent = `Enlace #${activeSeq}`;
+          badge.className = "text-[11px] font-mono px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 font-semibold";
+          card.classList.remove("opacity-45", "border-gray-200");
+          card.classList.add("border-purple-300");
+        } else {
+          badge.textContent = "Vacío";
+          badge.className = "text-[11px] font-mono px-1.5 py-0.5 rounded bg-gray-100 text-gray-500";
+          card.classList.add("opacity-45", "border-gray-200");
+          card.classList.remove("border-purple-300");
+        }
+
+        const desiredSrc = getSketchImageSrc(cfg);
+        img.onload = () => syncSlotThumbnailOverlay(i);
+        if (img.getAttribute("src") !== desiredSrc) {
+          img.src = desiredSrc;
+        } else {
+          requestAnimationFrame(() => syncSlotThumbnailOverlay(i));
+        }
+      }
+    }
+
+    function togglePdfSlot(slotIdx, enabled) {
+      pdfSheetSlots[slotIdx].enabled = enabled;
+      renderPdfSlotCards();
+      updateZipSummary();
+    }
+
+    function changePdfSlotSketch(slotIdx, sketchVal) {
+      const num = Number(sketchVal);
+      if (num < 1 || num > SKETCH_COUNT) return;
+      pdfSheetSlots[slotIdx].sketchNum = num;
+      renderPdfSlotCards();
+      updateZipSummary();
+    }
+
+    function applySlot1SketchToAll() {
+      const baseSketch = pdfSheetSlots[0].sketchNum;
+      for (let i = 1; i < 4; i++) {
+        pdfSheetSlots[i].sketchNum = baseSketch;
+      }
+      renderPdfSlotCards();
+      updateZipSummary();
+    }
 
     function getSelectedLinkRecords() {
       const checkedIds = new Set(
@@ -2379,11 +2616,16 @@
 
       const selected = getSelectedLinkRecords();
       const maxSeq = allLinksData.reduce((m, l) => Math.max(m, l.consecutive || 0), 1);
+      const defaultSketch = sketchRegistry.activeSketch || 1;
 
-      document.getElementById("zipSketchSelect").value = String(sketchRegistry.activeSketch || 1);
+      for (let i = 0; i < 4; i++) {
+        pdfSheetSlots[i].enabled = true;
+        pdfSheetSlots[i].sketchNum = defaultSketch;
+      }
+
       document.getElementById("pdfOrientationSelect").value = "auto";
-      document.getElementById("zipSelectedHint").textContent = `${selected.length} enlace(s) seleccionado(s) en la vista actual`;
-      document.getElementById("zipTotalRangeHint").textContent = `Rango disponible en el sistema: #1 al #${maxSeq}`;
+      document.getElementById("zipSelectedHint").textContent = `${selected.length} enlace(s) seleccionado(s)`;
+      document.getElementById("zipTotalRangeHint").textContent = `Disponibles: #1 al #${maxSeq}`;
 
       const fromInput = document.getElementById("zipFromSeq");
       const toInput = document.getElementById("zipToSeq");
@@ -2406,8 +2648,12 @@
       setBatchButtonsDisabled(false);
       document.getElementById("zipCancelBtn").textContent = "Cerrar";
 
+      renderPdfSlotCards();
       updateZipModeUI();
       document.getElementById("batchZipModal").classList.remove("hidden");
+      requestAnimationFrame(() => {
+        for (let i = 0; i < 4; i++) syncSlotThumbnailOverlay(i);
+      });
     }
 
     function setBatchButtonsDisabled(disabled) {
@@ -2434,17 +2680,26 @@
 
     function updateZipSummary() {
       const list = getZipTargetLinks();
+      const activeSlots = getActivePdfSlots();
       const summary = document.getElementById("zipSummaryBox");
+
       if (list.length === 0) {
         summary.textContent = "No hay enlaces en la selección o cupo indicado.";
         setBatchButtonsDisabled(true);
-      } else {
-        const sheets = Math.ceil(list.length / 4);
-        const first = list[0];
-        const last = list[list.length - 1];
-        summary.textContent = `Se incluirán ${list.length} placa(s) (#${first.consecutive} a #${last.consecutive}) · ${sheets} hoja(s) Carta en PDF (4/hoja).`;
-        setBatchButtonsDisabled(false);
+        return;
       }
+      if (activeSlots.length === 0) {
+        summary.textContent = "Activa al menos 1 cuadrante en la hoja Carta para generar.";
+        setBatchButtonsDisabled(true);
+        return;
+      }
+
+      const perSheet = activeSlots.length;
+      const sheets = Math.ceil(list.length / perSheet);
+      const first = list[0];
+      const last = list[list.length - 1];
+      summary.textContent = `${list.length} placa(s) (#${first.consecutive} a #${last.consecutive}) · ${perSheet} espacio(s)/hoja → ${sheets} hoja(s) Carta en PDF.`;
+      setBatchButtonsDisabled(false);
     }
 
     function canvasToPngBlob(canvas) {
@@ -2456,13 +2711,13 @@
       });
     }
 
-    function buildOutputFilename(extension, sketchNum, targets) {
+    function buildOutputFilename(extension, labelTag, targets) {
       const modeEl = document.querySelector('input[name="zipMode"]:checked');
       const isRange = modeEl && modeEl.value === "range";
       if (isRange) {
-        return `placas-${targets[0].consecutive}-a-${targets[targets.length - 1].consecutive}-boceto${sketchNum}.${extension}`;
+        return `placas-${targets[0].consecutive}-a-${targets[targets.length - 1].consecutive}-${labelTag}.${extension}`;
       }
-      return `placas-seleccionadas-${targets.length}-boceto${sketchNum}.${extension}`;
+      return `placas-seleccionadas-${targets.length}-${labelTag}.${extension}`;
     }
 
     async function startBatchZipDownload() {
@@ -2473,7 +2728,8 @@
       const targets = getZipTargetLinks();
       if (!targets.length) return alert("No hay enlaces para generar.");
 
-      const sketchNum = Number(document.getElementById("zipSketchSelect").value) || 1;
+      const activeSlots = getActivePdfSlots();
+      const sketchNum = activeSlots.length > 0 ? activeSlots[0].sketchNum : (sketchRegistry.activeSketch || 1);
       const cfg = sketchRegistry.sketches[sketchNum] || baseSketchPreset(sketchNum);
 
       let templateImg;
@@ -2529,7 +2785,7 @@
 
         const a = document.createElement("a");
         a.href = URL.createObjectURL(zipBlob);
-        a.download = buildOutputFilename("zip", cfg.num, targets);
+        a.download = buildOutputFilename("zip", `boceto${cfg.num}`, targets);
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -2547,13 +2803,21 @@
     }
 
     // =========================================================================
-    // GENERACIÓN DE PDF CARTA (4 PLACAS POR HOJA · MARGEN 5 MM · LÍNEAS CORTE)
+    // GENERACIÓN DE PDF CARTA (1 A 4 CUADRANTES PERSONALIZABLES · MARGEN 5 MM)
     // =========================================================================
-    function resolveCartaOrientation(modeValue, imgWidth, imgHeight) {
+    function resolveCartaOrientation(modeValue, loadedImagesList) {
       if (modeValue === "portrait" || modeValue === "landscape") {
         return modeValue;
       }
-      return imgWidth > imgHeight ? "landscape" : "portrait";
+      let landscapeVotes = 0;
+      let portraitVotes = 0;
+      loadedImagesList.forEach(img => {
+        const w = img.naturalWidth || 1200;
+        const h = img.naturalHeight || 1600;
+        if (w > h) landscapeVotes++;
+        else portraitVotes++;
+      });
+      return landscapeVotes > portraitVotes ? "landscape" : "portrait";
     }
 
     function drawCartaCutGuides(doc, pageW, pageH, outerMarginMm) {
@@ -2566,13 +2830,9 @@
       doc.setLineWidth(0.25);
       doc.setLineDashPattern([1.5, 1.5], 0);
 
-      // Línea divisoria vertical central (entre columna izq y der)
       doc.line(halfW, outerMarginMm, halfW, pageH - outerMarginMm);
-
-      // Línea divisoria horizontal central (entre fila superior e inferior)
       doc.line(outerMarginMm, halfH, pageW - outerMarginMm, halfH);
 
-      // Marcas de corte sutiles en los bordes exteriores alineadas con los ejes centrales
       doc.setLineDashPattern([], 0);
       doc.line(halfW, 0, halfW, tickLen);
       doc.line(halfW, pageH - tickLen, halfW, pageH);
@@ -2609,16 +2869,26 @@
       const targets = getZipTargetLinks();
       if (!targets.length) return alert("No hay enlaces para generar el PDF.");
 
-      const sketchNum = Number(document.getElementById("zipSketchSelect").value) || 1;
-      const orientPref = document.getElementById("pdfOrientationSelect").value || "auto";
-      const cfg = sketchRegistry.sketches[sketchNum] || baseSketchPreset(sketchNum);
+      const activeSlots = getActivePdfSlots();
+      if (!activeSlots.length) return alert("Activa al menos 1 cuadrante en la composición de la hoja.");
 
-      let templateImg;
+      // Precarga en caché las imágenes de los bocetos únicos elegidos en los cuadrantes activos
+      const sketchCache = new Map();
       try {
-        templateImg = await loadSketchImageElement(cfg);
+        for (const slot of activeSlots) {
+          if (!sketchCache.has(slot.sketchNum)) {
+            const cfg = sketchRegistry.sketches[slot.sketchNum] || baseSketchPreset(slot.sketchNum);
+            const img = await loadSketchImageElement(cfg);
+            sketchCache.set(slot.sketchNum, { cfg, img });
+          }
+        }
       } catch (err) {
         return alert(err.message);
       }
+
+      const orientPref = document.getElementById("pdfOrientationSelect").value || "auto";
+      const loadedImgs = activeSlots.map(s => sketchCache.get(s.sketchNum).img);
+      const orientation = resolveCartaOrientation(orientPref, loadedImgs);
 
       batchRunning = true;
       batchCancelled = false;
@@ -2632,11 +2902,6 @@
       setBatchButtonsDisabled(true);
       cancelBtn.textContent = "Cancelar proceso";
       progressWrap.classList.remove("hidden");
-
-      const natW = templateImg.naturalWidth || 1200;
-      const natH = templateImg.naturalHeight || 1600;
-      const imgRatio = natW / natH;
-      const orientation = resolveCartaOrientation(orientPref, natW, natH);
 
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({
@@ -2662,30 +2927,37 @@
       const canvas = document.createElement("canvas");
       const ctx = canvas.getContext("2d");
       const total = targets.length;
+      const slotsPerPage = activeSlots.length;
 
       try {
         drawCartaCutGuides(doc, pageW, pageH, outerMarginMm);
 
         for (let i = 0; i < total; i++) {
           if (batchCancelled) break;
-          const slotInPage = i % 4;
-          if (i > 0 && slotInPage === 0) {
+          const posInSheet = i % slotsPerPage;
+          if (i > 0 && posInSheet === 0) {
             doc.addPage("letter", orientation);
             drawCartaCutGuides(doc, pageW, pageH, outerMarginMm);
           }
+
+          const slotDef = activeSlots[posInSheet];
+          const { cfg, img: templateImg } = sketchCache.get(slotDef.sketchNum);
+          const natW = templateImg.naturalWidth || 1200;
+          const natH = templateImg.naturalHeight || 1600;
+          const imgRatio = natW / natH;
 
           const link = targets[i];
           const shortUrl = `${baseUrl}?r=${encodeURIComponent(link.shortCode)}`;
 
           const pct = Math.round(((i + 1) / total) * 100);
-          progressText.textContent = `Armando PDF ${i + 1} de ${total} (${link.shortCode})...`;
+          progressText.textContent = `PDF ${i + 1}/${total} · C${slotDef.quadrantIndex + 1} (boceto${cfg.num}) · ${link.shortCode}`;
           progressPct.textContent = `${pct}%`;
           progressBar.style.width = `${pct}%`;
 
           await drawTemplateToCanvas(canvas, ctx, templateImg, cfg, shortUrl, link.shortCode);
           const jpegDataUrl = canvas.toDataURL("image/jpeg", 0.92);
 
-          const q = quadrants[slotInPage];
+          const q = quadrants[slotDef.quadrantIndex];
           const rect = computeQuadrantFitRect(q.x, q.y, q.w, q.h, outerMarginMm, imgRatio);
           doc.addImage(jpegDataUrl, "JPEG", rect.drawX, rect.drawY, rect.drawW, rect.drawH, undefined, "FAST");
 
@@ -2698,8 +2970,13 @@
         }
 
         progressText.textContent = "Guardando documento PDF...";
-        doc.save(buildOutputFilename("pdf", cfg.num, targets));
-        progressText.textContent = `¡Listo! Se descargó el PDF con ${total} placa(s) (${Math.ceil(total / 4)} hoja(s) Carta).`;
+        const uniqueNums = [...new Set(activeSlots.map(s => s.sketchNum))];
+        const tag = uniqueNums.length === 1
+          ? `boceto${uniqueNums[0]}`
+          : `mix-${uniqueNums.join("-")}`;
+
+        doc.save(buildOutputFilename("pdf", tag, targets));
+        progressText.textContent = `¡Listo! Se descargó el PDF con ${total} placa(s) en ${Math.ceil(total / slotsPerPage)} hoja(s) Carta.`;
       } catch (err) {
         console.error(err);
         alert("Error generando el PDF: " + (err.message || err));
