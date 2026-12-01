@@ -109,8 +109,11 @@
           <label class="block text-sm font-medium text-gray-700">Contraseña</label>
           <input type="password" id="passInput" required autocomplete="current-password" class="w-full mt-1 p-2 border rounded focus:ring-blue-500">
         </div>
-        <div class="text-right">
-          <button type="button" onclick="openForgotModal()" class="text-xs text-blue-600 hover:underline font-medium">
+        <div class="flex justify-between items-center text-xs">
+          <button type="button" onclick="openSignupModal()" class="text-emerald-700 hover:underline font-semibold">
+            Abrir cuenta con código QR
+          </button>
+          <button type="button" onclick="openForgotModal()" class="text-blue-600 hover:underline font-medium">
             ¿Olvidaste tu contraseña?
           </button>
         </div>
@@ -274,15 +277,34 @@
     <div id="tabUsers" class="hidden">
       <div class="bg-white p-6 rounded-lg shadow mb-8">
         <h3 class="text-lg font-semibold mb-4">Crear Cuenta de Usuario</h3>
-        <form onsubmit="createUser(event)" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <form onsubmit="createUser(event)" class="grid grid-cols-1 md:grid-cols-5 gap-4">
+          <input type="text" id="newUserFullName" placeholder="Nombre completo" maxlength="120" autocomplete="name" class="p-2 border rounded">
           <input type="text" id="newUsername" placeholder="Usuario (3-32: a-z, 0-9, . _ -)" required minlength="3" maxlength="32" autocomplete="off" class="p-2 border rounded">
+          <input type="tel" id="newUserPhone" placeholder="Celular (ej. 3001234567)" autocomplete="tel" class="p-2 border rounded">
           <input type="email" id="newUserEmail" placeholder="Correo electrónico (recuperación)" autocomplete="email" class="p-2 border rounded">
           <div class="flex gap-2">
-            <input type="password" id="newUserPass" placeholder="Contraseña (mínimo 8 caracteres)" required minlength="8" maxlength="128" autocomplete="new-password" class="flex-1 p-2 border rounded">
+            <input type="password" id="newUserPass" placeholder="Contraseña (mín. 8)" required minlength="8" maxlength="128" autocomplete="new-password" class="flex-1 p-2 border rounded">
             <button type="button" onclick="generatePassword('newUserPass')" title="Generar contraseña segura" class="bg-gray-200 px-3 rounded hover:bg-gray-300">🎲</button>
           </div>
-          <button type="submit" class="bg-green-600 text-white py-2 rounded font-semibold hover:bg-green-700">Crear Usuario</button>
+          <button type="submit" class="md:col-span-5 bg-green-600 text-white py-2 rounded font-semibold hover:bg-green-700">Crear Usuario</button>
         </form>
+      </div>
+
+      <!-- IMPORTAR USUARIOS DESDE CSV -->
+      <div class="bg-white p-6 rounded-lg shadow mb-8">
+        <div class="flex flex-wrap justify-between items-center mb-2 gap-3">
+          <h3 class="text-lg font-semibold">Importar usuarios desde CSV</h3>
+          <button type="button" onclick="downloadUsersCsvTemplate()" class="bg-gray-200 text-gray-800 px-3 py-1.5 rounded text-sm font-semibold hover:bg-gray-300">📄 Descargar plantilla CSV usuarios</button>
+        </div>
+        <p class="text-sm text-gray-500 mb-4">
+          Columnas: <b>nombre</b>, <b>usuario</b>, <b>correo</b>, <b>celular</b> (obligatorias) y <b>contrasena</b> (opcional; si viene vacía o no está, se genera una contraseña temporal automática con cambio obligatorio al primer ingreso). No se muestra ni exporta reporte de contraseñas.
+        </p>
+        <div class="flex flex-wrap gap-3 items-center">
+          <input type="file" id="userCsvFile" accept=".csv,text/csv,text/plain" onchange="handleUserCsvFile(this)" class="text-sm">
+          <button type="button" id="userCsvImportBtn" onclick="importUsersCsv()" disabled class="bg-green-600 text-white px-4 py-2 rounded font-semibold hover:bg-green-700 text-sm disabled:opacity-40 disabled:cursor-not-allowed">Importar Usuarios</button>
+        </div>
+        <div id="userCsvPreview" class="hidden mt-4"></div>
+        <div id="userCsvResult" class="hidden mt-4"></div>
       </div>
 
       <div class="flex flex-col sm:flex-row justify-between items-stretch sm:items-center mb-4 gap-3">
@@ -291,7 +313,7 @@
           <span id="usersCountLabel" class="text-sm text-gray-500">0 usuarios</span>
         </div>
         <div class="w-full sm:w-80">
-          <input type="text" id="userSearchInput" oninput="filterUsers()" placeholder="🔍 Buscar por usuario o correo..." class="w-full p-2 border rounded text-sm bg-white focus:ring-blue-500 focus:border-blue-500">
+          <input type="text" id="userSearchInput" oninput="filterUsers()" placeholder="🔍 Buscar por nombre, usuario, celular o correo..." class="w-full p-2 border rounded text-sm bg-white focus:ring-blue-500 focus:border-blue-500">
         </div>
       </div>
 
@@ -299,7 +321,9 @@
         <table class="w-full text-left border-collapse">
           <thead>
             <tr class="bg-gray-50 border-b">
+              <th class="p-4">Nombre</th>
               <th class="p-4">Usuario</th>
+              <th class="p-4">Celular</th>
               <th class="p-4">Correo</th>
               <th class="p-4">Enlaces asociados</th>
               <th class="p-4">Creado</th>
@@ -348,6 +372,88 @@
         </thead>
         <tbody id="myLinksTableBody"></tbody>
       </table>
+    </div>
+  </div>
+
+  <!-- MODAL ABRIR CUENTA CON CÓDIGO CORTO ACTIVO -->
+  <div id="signupModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50 overflow-y-auto">
+    <div class="bg-white p-6 rounded-lg max-w-md w-full my-auto shadow-xl">
+      <div class="flex justify-between items-center mb-2">
+        <h3 class="text-lg font-bold text-gray-800">Abrir cuenta</h3>
+        <button type="button" onclick="closeSignupModal()" class="text-gray-400 hover:text-gray-700 text-2xl leading-none px-1">&times;</button>
+      </div>
+      <p class="text-sm text-gray-500 mb-4">
+        Ingresa primero el código corto activo de tu dispositivo y luego completa tus datos para asignarlo a tu cuenta.
+      </p>
+
+      <!-- PASO 1: CÓDIGO CORTO -->
+      <div id="signupStep1Box" class="space-y-3">
+        <div>
+          <label for="signupShortCode" class="block text-sm font-medium text-gray-700">Código de enlace corto *</label>
+          <input type="text" id="signupShortCode" required placeholder="Ej. abc123" class="w-full mt-1 p-2 border rounded font-mono focus:ring-blue-500">
+        </div>
+        <p id="signupCodeError" class="text-red-600 text-sm font-medium hidden"></p>
+        <div class="flex gap-2 pt-1">
+          <button type="button" id="signupVerifyCodeBtn" onclick="verifySignupShortCode()" class="flex-1 bg-blue-600 text-white py-2 rounded font-semibold hover:bg-blue-700">
+            Validar código
+          </button>
+          <button type="button" onclick="closeSignupModal()" class="px-4 bg-gray-500 text-white py-2 rounded font-semibold hover:bg-gray-600">
+            Cancelar
+          </button>
+        </div>
+      </div>
+
+      <!-- PASO 2: DATOS DE REGISTRO + CONTRASEÑA -->
+      <form id="signupStep2Form" onsubmit="submitSignupRegistration(event)" class="hidden space-y-3">
+        <div class="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded px-3 py-2 text-xs text-emerald-900">
+          <span>Código validado: <b id="signupVerifiedCodeLabel" class="font-mono"></b></span>
+          <button type="button" onclick="resetSignupToCodeStep()" class="underline font-semibold text-emerald-800 hover:text-emerald-950">
+            Cambiar código
+          </button>
+        </div>
+
+        <div>
+          <label for="signupFullName" class="block text-sm font-medium text-gray-700">Nombre completo *</label>
+          <input type="text" id="signupFullName" required maxlength="120" autocomplete="name" placeholder="Tu nombre completo" class="w-full mt-1 p-2 border rounded">
+        </div>
+
+        <div>
+          <label for="signupUsername" class="block text-sm font-medium text-gray-700">Usuario *</label>
+          <input type="text" id="signupUsername" required minlength="3" maxlength="32" autocomplete="username" placeholder="Ej. juan.perez (a-z, 0-9, . _ -)" class="w-full mt-1 p-2 border rounded">
+        </div>
+
+        <div>
+          <label for="signupPhone" class="block text-sm font-medium text-gray-700">Celular *</label>
+          <input type="tel" id="signupPhone" required autocomplete="tel" placeholder="10 dígitos (ej. 3001234567)" class="w-full mt-1 p-2 border rounded">
+        </div>
+
+        <div>
+          <label for="signupEmail" class="block text-sm font-medium text-gray-700">Correo electrónico *</label>
+          <input type="email" id="signupEmail" required autocomplete="email" placeholder="tu@correo.com" class="w-full mt-1 p-2 border rounded">
+        </div>
+
+        <div>
+          <label for="signupPassword" class="block text-sm font-medium text-gray-700">Contraseña *</label>
+          <div class="flex gap-2 mt-1">
+            <input type="password" id="signupPassword" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="Mínimo 8 caracteres" class="flex-1 p-2 border rounded font-mono">
+            <button type="button" onclick="generateSignupPassword()" title="Generar contraseña de 12 caracteres" class="bg-gray-200 px-3 rounded hover:bg-gray-300">🎲</button>
+            <button type="button" id="signupTogglePwdBtn" onclick="toggleSignupPasswordVisibility()" title="Mostrar u ocultar contraseña" class="bg-gray-200 px-3 rounded hover:bg-gray-300 text-xs font-semibold">👁️</button>
+            <button type="button" onclick="copySignupPassword()" title="Copiar contraseña" class="bg-gray-200 px-3 rounded hover:bg-gray-300 text-xs font-semibold">📋</button>
+          </div>
+          <p class="text-xs text-gray-500 mt-1">Usa el dado para generar una clave de 12 caracteres o escribe la tuya.</p>
+        </div>
+
+        <p id="signupFormError" class="text-red-600 text-sm hidden"></p>
+
+        <div class="flex gap-2 pt-1">
+          <button type="submit" id="signupSubmitBtn" class="flex-1 bg-emerald-600 text-white py-2 rounded font-semibold hover:bg-emerald-700">
+            Crear cuenta y asignar enlace
+          </button>
+          <button type="button" onclick="closeSignupModal()" class="px-4 bg-gray-500 text-white py-2 rounded font-semibold hover:bg-gray-600">
+            Cancelar
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -802,10 +908,8 @@
   <script>
     // =========================================================================
     // CONFIGURACIÓN DE DOMINIO BASE (PERSONALIZABLE)
-    // Déjalo vacío ("") para usar automáticamente la URL actual del navegador,
-    // o escribe tu dominio/ruta base, por ejemplo: "https://tu-dominio.com/"
     // =========================================================================
-    const CUSTOM_BASE_URL = "https://opinanfc.com/";
+    const CUSTOM_BASE_URL = "https://app.opinanfc.com/";
 
     function resolveBaseUrl() {
       const override = String(CUSTOM_BASE_URL || "").trim();
@@ -823,14 +927,15 @@
     let allLinksData = [];
     let filteredLinksData = [];
     let currentPage = 1;
-    let pageSize = 10; // 10, 50, 100, 200, 300 o "all"
-    let sortField = "seq"; // "seq" | "code" | "status"
-    let sortDir = "asc";   // "asc" | "desc"
+    let pageSize = 10;
+    let sortField = "seq";
+    let sortDir = "asc";
     let allUsersData = [];
     let myLinksData = [];
     let myEmail = "";
     let tempPassword = null;
     let pwdTarget = null;
+    let verifiedSignupCode = "";
 
     function esc(value) {
       return String(value ?? "").replace(/[&<>"']/g, c => (
@@ -880,7 +985,7 @@
           window.location.replace(dest);
         } else {
           showRedirectNotice(
-            response.status === 403 ? "Enlace desactivado" : "Enlace no encontrado",
+            response.status === 403 ? "Dispositivo Inactivo" : "Enlace no encontrado",
             res.error || "Este enlace está desactivado o no existe."
           );
         }
@@ -981,6 +1086,157 @@
         if (!res.success || res.done) break;
       }
       return true;
+    }
+
+    // =========================================================================
+    // REGISTRO PÚBLICO CON CÓDIGO CORTO ACTIVO
+    // =========================================================================
+    function openSignupModal() {
+      verifiedSignupCode = "";
+      document.getElementById("signupShortCode").value = "";
+      document.getElementById("signupCodeError").classList.add("hidden");
+      document.getElementById("signupCodeError").textContent = "";
+      document.getElementById("signupStep1Box").classList.remove("hidden");
+      document.getElementById("signupStep2Form").classList.add("hidden");
+      document.getElementById("signupFormError").classList.add("hidden");
+      document.getElementById("signupFullName").value = "";
+      document.getElementById("signupUsername").value = "";
+      document.getElementById("signupPhone").value = "";
+      document.getElementById("signupEmail").value = "";
+      const pwdInput = document.getElementById("signupPassword");
+      pwdInput.value = "";
+      pwdInput.type = "password";
+      document.getElementById("signupModal").classList.remove("hidden");
+      document.getElementById("signupShortCode").focus();
+    }
+
+    function closeSignupModal() {
+      document.getElementById("signupModal").classList.add("hidden");
+    }
+
+    function resetSignupToCodeStep() {
+      verifiedSignupCode = "";
+      document.getElementById("signupStep2Form").classList.add("hidden");
+      document.getElementById("signupStep1Box").classList.remove("hidden");
+      document.getElementById("signupCodeError").classList.add("hidden");
+      document.getElementById("signupShortCode").focus();
+    }
+
+    async function verifySignupShortCode() {
+      const codeInput = document.getElementById("signupShortCode");
+      const errEl = document.getElementById("signupCodeError");
+      const btn = document.getElementById("signupVerifyCodeBtn");
+      const shortCode = codeInput.value.trim();
+
+      errEl.classList.add("hidden");
+      if (!shortCode) {
+        errEl.textContent = "Ingresa el código corto para continuar.";
+        errEl.classList.remove("hidden");
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Validando...";
+      const res = await apiRequest({ action: "check_signup_code", shortCode });
+      btn.disabled = false;
+      btn.textContent = "Validar código";
+
+      if (res.success) {
+        verifiedSignupCode = shortCode;
+        document.getElementById("signupVerifiedCodeLabel").textContent = shortCode;
+        document.getElementById("signupStep1Box").classList.add("hidden");
+        document.getElementById("signupStep2Form").classList.remove("hidden");
+        document.getElementById("signupFullName").focus();
+      } else {
+        const msg = res.error || "No se pudo validar el código corto.";
+        if (res.codeStatus === "inactive") {
+          alert(msg);
+        }
+        errEl.textContent = msg;
+        errEl.classList.remove("hidden");
+      }
+    }
+
+    function generateSignupPassword() {
+      const pwd = randomAlphaNum12();
+      const input = document.getElementById("signupPassword");
+      input.value = pwd;
+      input.type = "text";
+    }
+
+    function toggleSignupPasswordVisibility() {
+      const input = document.getElementById("signupPassword");
+      input.type = input.type === "password" ? "text" : "password";
+    }
+
+    async function copySignupPassword() {
+      const val = document.getElementById("signupPassword").value;
+      if (!val) return alert("Primero escribe o genera una contraseña.");
+      try {
+        await navigator.clipboard.writeText(val);
+        alert("Contraseña copiada al portapapeles.");
+      } catch {
+        prompt("Copia tu contraseña:", val);
+      }
+    }
+
+    async function submitSignupRegistration(e) {
+      e.preventDefault();
+      const errEl = document.getElementById("signupFormError");
+      const btn = document.getElementById("signupSubmitBtn");
+      errEl.classList.add("hidden");
+
+      const fullName = document.getElementById("signupFullName").value.trim();
+      const username = document.getElementById("signupUsername").value.trim().toLowerCase();
+      const phone = document.getElementById("signupPhone").value.trim();
+      const email = document.getElementById("signupEmail").value.trim();
+      const password = document.getElementById("signupPassword").value;
+
+      if (!verifiedSignupCode) {
+        resetSignupToCodeStep();
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Registrando...";
+      const res = await apiRequest({
+        action: "register_user",
+        shortCode: verifiedSignupCode,
+        fullName,
+        username,
+        phone,
+        email,
+        password
+      });
+      btn.disabled = false;
+      btn.textContent = "Crear cuenta y asignar enlace";
+
+      if (res.success && res.token) {
+        localStorage.setItem("auth_token", res.token);
+        localStorage.setItem("auth_role", "user");
+        localStorage.setItem("auth_user", res.username);
+        localStorage.removeItem("auth_must_change");
+        closeSignupModal();
+        showPanel();
+        alert(`¡Cuenta creada! El código "${res.shortCode}" ya quedó asignado en Mis enlaces.`);
+      } else {
+        const msg = res.error || "No se pudo completar el registro.";
+        if (res.codeStatus === "inactive") {
+          alert(msg);
+          resetSignupToCodeStep();
+          document.getElementById("signupCodeError").textContent = msg;
+          document.getElementById("signupCodeError").classList.remove("hidden");
+          return;
+        }
+        if (res.codeStatus === "not_found" || res.codeStatus === "assigned") {
+          resetSignupToCodeStep();
+          document.getElementById("signupCodeError").textContent = msg;
+          document.getElementById("signupCodeError").classList.remove("hidden");
+          return;
+        }
+        errEl.textContent = msg;
+        errEl.classList.remove("hidden");
+      }
     }
 
     // =========================================================================
@@ -1369,9 +1625,6 @@
       const res = await apiRequest({ action: "create", targetUrl, shortCode, notes, active: false });
       if (checkAuth(res)) return;
       if (res.success) {
-        if (res.id && res.active === true) {
-          await apiRequest({ action: "set_active", id: res.id, active: false });
-        }
         document.getElementById("targetUrl").value = "";
         document.getElementById("shortCode").value = "";
         document.getElementById("notes").value = "";
@@ -1428,7 +1681,7 @@
     }
 
     // =========================================================================
-    // ADMINISTRADOR: USUARIOS Y BUSCADOR
+    // ADMINISTRADOR: USUARIOS, CSV USUARIOS Y BUSCADOR
     // =========================================================================
     async function loadUsers() {
       const res = await apiRequest({ action: "users_list" });
@@ -1447,7 +1700,9 @@
         return;
       }
       const filtered = allUsersData.filter(u =>
+        String(u.fullName || "").toLowerCase().includes(query) ||
         String(u.username || "").toLowerCase().includes(query) ||
+        String(u.phone || "").toLowerCase().includes(query) ||
         String(u.email || "").toLowerCase().includes(query)
       );
       renderUsersTable(filtered);
@@ -1459,12 +1714,14 @@
       countLabel.textContent = `${users.length} usuario(s)`;
 
       if (users.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-gray-500">${allUsersData.length === 0 ? "Aún no hay usuarios. Crea el primero arriba." : "No se encontraron usuarios con ese criterio."}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-gray-500">${allUsersData.length === 0 ? "Aún no hay usuarios. Crea el primero arriba." : "No se encontraron usuarios con ese criterio."}</td></tr>`;
         return;
       }
       tbody.innerHTML = users.map(u => `
         <tr class="border-b hover:bg-gray-50">
+          <td class="p-4 text-gray-800">${u.fullName ? esc(u.fullName) : '<span class="text-gray-400">—</span>'}</td>
           <td class="p-4 font-semibold">${esc(u.username)}${u.mustChange ? ' <span class="ml-2 px-2 py-0.5 rounded text-xs font-semibold bg-amber-100 text-amber-700" title="Aún no ha cambiado su contraseña temporal">Contraseña temporal</span>' : ""}</td>
+          <td class="p-4 text-sm font-mono text-gray-700">${u.phone ? esc(u.phone) : '<span class="text-gray-400 font-sans">—</span>'}</td>
           <td class="p-4 text-sm font-mono text-gray-700">${u.email ? esc(u.email) : '<span class="text-gray-400 font-sans">Sin correo</span>'}</td>
           <td class="p-4">${esc(u.links)}</td>
           <td class="p-4 text-sm text-gray-600">${u.createdAt ? esc(new Date(u.createdAt).toLocaleString()) : "—"}</td>
@@ -1479,14 +1736,18 @@
 
     async function createUser(e) {
       e.preventDefault();
+      const fullName = document.getElementById("newUserFullName").value.trim();
       const username = document.getElementById("newUsername").value;
+      const phone = document.getElementById("newUserPhone").value.trim();
       const email = document.getElementById("newUserEmail").value.trim();
       const password = document.getElementById("newUserPass").value;
 
-      const res = await apiRequest({ action: "user_create", username, email, password });
+      const res = await apiRequest({ action: "user_create", fullName, username, phone, email, password });
       if (checkAuth(res)) return;
       if (res.success) {
+        document.getElementById("newUserFullName").value = "";
         document.getElementById("newUsername").value = "";
+        document.getElementById("newUserPhone").value = "";
         document.getElementById("newUserEmail").value = "";
         const passInput = document.getElementById("newUserPass");
         passInput.value = "";
@@ -1519,6 +1780,148 @@
       if (checkAuth(res)) return;
       if (!res.success) alert("Error: " + res.error);
       loadUsers();
+    }
+
+    // --- Importación masiva de usuarios desde CSV ---
+    let userCsvRows = [];
+
+    const USER_CSV_HEADERS = {
+      nombre: "fullName", nombrecompleto: "fullName", fullname: "fullName", name: "fullName",
+      usuario: "username", user: "username", username: "username",
+      correo: "email", correoelectronico: "email", email: "email", mail: "email",
+      celular: "phone", telefono: "phone", movil: "phone", phone: "phone", cel: "phone",
+      contrasena: "password", password: "password", clave: "password"
+    };
+
+    function userCsvToRows(parsed) {
+      if (parsed.length === 0) return [];
+      const map = {};
+      parsed[0].cells.forEach((h, i) => {
+        const field = USER_CSV_HEADERS[normHeader(h)];
+        if (field && map[field] === undefined) map[field] = i;
+      });
+      const hasHeader = map.username !== undefined || (map.fullName !== undefined && map.email !== undefined);
+      const cols = hasHeader
+        ? map
+        : { fullName: 0, username: 1, email: 2, phone: 3, password: 4 };
+      const data = hasHeader ? parsed.slice(1) : parsed;
+      const get = (cells, idx) => (idx === undefined ? "" : (cells[idx] || ""));
+      return data.map(r => ({
+        line: r.line,
+        fullName: get(r.cells, cols.fullName),
+        username: get(r.cells, cols.username),
+        email: get(r.cells, cols.email),
+        phone: get(r.cells, cols.phone),
+        password: get(r.cells, cols.password)
+      }));
+    }
+
+    function handleUserCsvFile(input) {
+      const file = input.files[0];
+      resetUserCsvUi(false);
+      if (!file) return;
+      if (file.size > 1024 * 1024) {
+        alert("El archivo es demasiado grande (máximo 1 MB).");
+        input.value = "";
+        return;
+      }
+      const read = encoding => new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(fr.result);
+        fr.onerror = reject;
+        fr.readAsText(file, encoding);
+      });
+      read("utf-8").then(text => (text.includes("\uFFFD") ? read("windows-1252") : text)).then(showUserCsvPreview);
+    }
+
+    function showUserCsvPreview(text) {
+      userCsvRows = userCsvToRows(parseCSV(text));
+      const box = document.getElementById("userCsvPreview");
+      const btn = document.getElementById("userCsvImportBtn");
+      box.classList.remove("hidden");
+
+      if (userCsvRows.length === 0) {
+        box.innerHTML = '<p class="text-sm text-red-600">No se encontraron filas con datos en el archivo.</p>';
+        btn.disabled = true;
+        return;
+      }
+      if (userCsvRows.length > MAX_CSV_ROWS) {
+        box.innerHTML = `<p class="text-sm text-red-600">El archivo tiene ${userCsvRows.length} filas; el máximo es ${MAX_CSV_ROWS}.</p>`;
+        userCsvRows = [];
+        btn.disabled = true;
+        return;
+      }
+      const sample = userCsvRows.slice(0, 5).map(r => `
+        <tr class="border-b">
+          <td class="p-2 text-gray-500">${esc(r.line)}</td>
+          <td class="p-2">${esc(r.fullName)}</td>
+          <td class="p-2 font-mono">${esc(r.username)}</td>
+          <td class="p-2 font-mono">${esc(r.email)}</td>
+          <td class="p-2 font-mono">${esc(r.phone)}</td>
+          <td class="p-2 text-gray-500">${r.password ? "(definida)" : '<span class="text-amber-700">(automática)</span>'}</td>
+        </tr>`).join("");
+      box.innerHTML = `
+        <p class="text-sm mb-2"><b>${userCsvRows.length}</b> fila(s) listas para importar. Vista previa de las primeras ${Math.min(5, userCsvRows.length)}:</p>
+        <div class="overflow-x-auto border rounded">
+          <table class="w-full text-left text-sm">
+            <thead><tr class="bg-gray-50 border-b"><th class="p-2">Fila</th><th class="p-2">Nombre</th><th class="p-2">Usuario</th><th class="p-2">Correo</th><th class="p-2">Celular</th><th class="p-2">Contraseña</th></tr></thead>
+            <tbody>${sample}</tbody>
+          </table>
+        </div>`;
+      btn.disabled = false;
+    }
+
+    function resetUserCsvUi(clearInput = true) {
+      userCsvRows = [];
+      document.getElementById("userCsvPreview").classList.add("hidden");
+      document.getElementById("userCsvPreview").innerHTML = "";
+      document.getElementById("userCsvResult").classList.add("hidden");
+      document.getElementById("userCsvImportBtn").disabled = true;
+      if (clearInput) document.getElementById("userCsvFile").value = "";
+    }
+
+    async function importUsersCsv() {
+      if (userCsvRows.length === 0) return;
+      const btn = document.getElementById("userCsvImportBtn");
+      const result = document.getElementById("userCsvResult");
+      btn.disabled = true;
+      result.classList.remove("hidden");
+
+      const rows = userCsvRows;
+      let created = 0;
+      const failed = [];
+
+      for (let i = 0; i < rows.length; i += CSV_CHUNK) {
+        const chunk = rows.slice(i, i + CSV_CHUNK);
+        result.innerHTML = `<p class="text-sm text-gray-600">Importando usuarios… ${Math.min(i + CSV_CHUNK, rows.length)} de ${rows.length}</p>`;
+        const res = await apiRequest({ action: "users_create_bulk", rows: chunk });
+        if (checkAuth(res)) return;
+        if (res.success) {
+          created += res.created;
+          failed.push(...res.failed);
+        } else {
+          chunk.forEach(r => failed.push({ line: r.line, error: res.error || "Error desconocido" }));
+        }
+      }
+
+      const list = failed.slice(0, 100).map(f =>
+        `<div class="px-3 py-1 border-b text-sm"><span class="font-semibold">Fila ${esc(f.line)}:</span> ${esc(f.error)}</div>`
+      ).join("");
+      result.innerHTML = `
+        <div class="p-3 rounded bg-green-50 text-green-800 text-sm mb-2">✅ ${created} usuario(s) creado(s).${failed.length ? ` ⚠️ ${failed.length} fila(s) con error.` : ""}</div>
+        ${failed.length ? `<div class="max-h-48 overflow-y-auto border rounded">${list}</div>` : ""}`;
+
+      userCsvRows = [];
+      document.getElementById("userCsvFile").value = "";
+      document.getElementById("userCsvPreview").classList.add("hidden");
+      loadUsers();
+    }
+
+    function downloadUsersCsvTemplate() {
+      downloadTextFile("plantilla-usuarios.csv",
+        "nombre;usuario;correo;celular;contrasena\r\n" +
+        "Ana María López;ana.lopez;ana@ejemplo.com;3001234567;\r\n" +
+        "Carlos Ruiz;carlos.ruiz;carlos@ejemplo.com;3109876543;ClaveSegura123\r\n");
     }
 
     // =========================================================================
@@ -1662,7 +2065,7 @@
     }
 
     // =========================================================================
-    // IMPORTACIÓN MASIVA DESDE CSV
+    // IMPORTACIÓN MASIVA DE ENLACES DESDE CSV
     // =========================================================================
     const MAX_CSV_ROWS = 2000;
     const CSV_CHUNK = 100;
@@ -1815,11 +2218,6 @@
         if (res.success) {
           created += res.created;
           failed.push(...res.failed);
-          if (Array.isArray(res.createdIds) && res.createdIds.length) {
-            for (const id of res.createdIds) {
-              await apiRequest({ action: "set_active", id, active: false });
-            }
-          }
         } else {
           chunk.forEach(r => failed.push({ line: r.line, error: res.error || "Error desconocido" }));
         }
@@ -1878,15 +2276,19 @@
     // =========================================================================
     let credData = null;
 
-    function generatePassword(inputId) {
+    function randomAlphaNum12() {
       const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
       let out = "";
       while (out.length < 12) {
         const b = crypto.getRandomValues(new Uint8Array(1))[0];
         if (b < 224) out += alphabet[b % 56];
       }
+      return out;
+    }
+
+    function generatePassword(inputId) {
       const input = document.getElementById(inputId);
-      input.value = out;
+      input.value = randomAlphaNum12();
       input.type = "text";
     }
 
@@ -2826,7 +3228,7 @@
       const tickLen = 3.5;
 
       doc.saveGraphicsState();
-      doc.setDrawColor(204, 204, 204); // #CCCCCC gris muy suave
+      doc.setDrawColor(204, 204, 204);
       doc.setLineWidth(0.25);
       doc.setLineDashPattern([1.5, 1.5], 0);
 
@@ -2872,7 +3274,6 @@
       const activeSlots = getActivePdfSlots();
       if (!activeSlots.length) return alert("Activa al menos 1 cuadrante en la composición de la hoja.");
 
-      // Precarga en caché las imágenes de los bocetos únicos elegidos en los cuadrantes activos
       const sketchCache = new Map();
       try {
         for (const slot of activeSlots) {
