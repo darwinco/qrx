@@ -29,33 +29,31 @@ const RESET_TTL_MS = 30 * 60 * 1000;        // 30 minutos para recuperar contras
 const LINK_PREFIX = "link:"; // solo para migrar desde KV
 const USER_PREFIX = "user:"; // solo para migrar desde KV
 
-const ALLOWED_APP_ORIGIN = "https://app.opinanfc.com";
-const ALLOWED_RESET_BASE_URL = "https://app.opinanfc.com/";
-const ADMIN_CONTACT_EMAIL = "hola@opinanfc.com";
-
-// Si al iniciar sesión ves el error 1102 (CPU excedida), baja este valor
-// ANTES de crear usuarios (ej. 50000). Cada cuenta guarda sus iteraciones.
 const PBKDF2_ITER = 100000;
 
 const MAX_URL = 2048;
 const MAX_NOTES = 150;
 const MAX_EMAIL = 160;
 const MAX_NAME = 120;
-const MAX_PHONE = 30;
 const MAX_BULK_ROWS = 500;  // filas por petición de importación
 const MAX_FAILS = 5;        // intentos fallidos permitidos por IP
 const FAIL_TTL_MS = 15 * 60 * 1000;
 const MIGRATE_OPS = 40;     // lecturas de KV por paso de migración
 
+const ALLOWED_ORIGIN = "https://app.opinanfc.com";
+const ALLOWED_RESET_BASE_URL = "https://app.opinanfc.com/";
+const INACTIVE_DEVICE_MSG = "Dispositivo Inactivo. Comuníquese con el administrador del sistema: hola@opinanfc.com";
+
 const USERNAME_RE = /^[a-z0-9_.-]{3,32}$/;
 const CODE_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const PHONE_RE = /^[+0-9()\s-]{7,30}$/;
+// Regla específica de celular: 10 dígitos numéricos iniciando en 3 (ej. 3001234567)
+const PHONE_RE = /^3\d{9}$/;
 const DUMMY_SALT = "0".repeat(32);
 
 // ---------- Respuestas ----------
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": ALLOWED_APP_ORIGIN,
+  "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type"
 };
@@ -83,10 +81,6 @@ function randomTempPassword(len = 12) {
     if (b < 224) out += alphabet[b % 56];
   }
   return out;
-}
-
-function normalizePhone(raw) {
-  return String(raw || "").trim().replace(/[^\d+]/g, "");
 }
 
 function escapeHtml(str) {
@@ -145,7 +139,6 @@ export class Registry extends DurableObject {
     this.migrating = null;
     ctx.blockConcurrencyWhile(async () => {
       for (const stmt of SCHEMA) this.sql.exec(stmt);
-      // Bases creadas antes de esta versión: agrega columnas sin perder datos
       const cols = this.sql.exec("PRAGMA table_info(users)").toArray();
       if (!cols.some(c => c.name === "must_change")) {
         this.sql.exec("ALTER TABLE users ADD COLUMN must_change INTEGER NOT NULL DEFAULT 0");
@@ -159,8 +152,6 @@ export class Registry extends DurableObject {
       if (!cols.some(c => c.name === "phone")) {
         this.sql.exec("ALTER TABLE users ADD COLUMN phone TEXT NOT NULL DEFAULT ''");
       }
-      this.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_uniq ON users(LOWER(email)) WHERE email != ''");
-      this.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone_uniq ON users(phone) WHERE phone != ''");
       this.migrated = this.#meta("mig_phase") === "done" || !env.app;
     });
   }
@@ -200,21 +191,25 @@ export class Registry extends DurableObject {
       salt: r[0].salt,
       iter: r[0].iter,
       hash: r[0].hash,
-      createdAt: r.created_at,
+      createdAt: r[0].created_at,
       pwdVersion: r[0].pwd_version,
       mustChange: !!r[0].must_change
     } : null;
   }
-  #userByEmail(email) {
+  #userByEmail(email, excludeUsername = null) {
     const normalized = String(email || "").trim().toLowerCase();
     if (!normalized) return null;
-    const r = this.sql.exec("SELECT * FROM users WHERE LOWER(email) = ?", normalized).toArray();
+    const r = excludeUsername
+      ? this.sql.exec("SELECT username FROM users WHERE LOWER(email) = ? AND username != ?", normalized, excludeUsername).toArray()
+      : this.sql.exec("SELECT username FROM users WHERE LOWER(email) = ?", normalized).toArray();
     return r.length ? this.#userRow(r[0].username) : null;
   }
-  #userByPhone(phone) {
-    const normalized = normalizePhone(phone);
+  #userByPhone(phone, excludeUsername = null) {
+    const normalized = String(phone || "").trim();
     if (!normalized) return null;
-    const r = this.sql.exec("SELECT * FROM users WHERE phone = ?", normalized).toArray();
+    const r = excludeUsername
+      ? this.sql.exec("SELECT username FROM users WHERE phone = ? AND username != ?", normalized, excludeUsername).toArray()
+      : this.sql.exec("SELECT username FROM users WHERE phone = ?", normalized).toArray();
     return r.length ? this.#userRow(r[0].username) : null;
   }
   #codeExists(code) {
@@ -229,16 +224,18 @@ export class Registry extends DurableObject {
 
     if (phase === "users") {
       if (!USERNAME_RE.test(String(o.username || "")) || !o.salt || !o.hash) return 0;
-      const emailNorm = String(o.email || "").trim().toLowerCase();
-      const phoneNorm = normalizePhone(o.phone || "");
-      if (emailNorm && this.#userByEmail(emailNorm)) return 0;
-      if (phoneNorm && this.#userByPhone(phoneNorm)) return 0;
-
       const r = this.sql.exec(
         `INSERT OR IGNORE INTO users (username, full_name, phone, email, salt, iter, hash, created_at, pwd_version)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        o.username, String(o.fullName || o.nombre || "").trim(), phoneNorm, emailNorm,
-        o.salt, o.iter || PBKDF2_ITER, o.hash, o.createdAt || Date.now(), o.pwdChangedAt ? 1 : 0
+        o.username,
+        String(o.fullName || o.name || "").trim(),
+        String(o.phone || o.celular || "").trim(),
+        String(o.email || "").trim().toLowerCase(),
+        o.salt,
+        o.iter || PBKDF2_ITER,
+        o.hash,
+        o.createdAt || Date.now(),
+        o.pwdChangedAt ? 1 : 0
       );
       return r.rowsWritten > 0 ? 1 : 0;
     }
@@ -319,14 +316,7 @@ export class Registry extends DurableObject {
     let link = this.#link(code);
     if (!link && !this.migrated && await this.#pull("links", code)) link = this.#link(code);
     if (!link) return { ok: false, status: 404, error: "El enlace acortado no existe." };
-    if (!link.active) {
-      return {
-        ok: false,
-        status: 403,
-        inactiveDevice: true,
-        error: `Dispositivo Inactivo. Comuníquese con el administrador del sistema ${ADMIN_CONTACT_EMAIL}.`
-      };
-    }
+    if (!link.active) return { ok: false, status: 403, error: INACTIVE_DEVICE_MSG };
     this.sql.exec("UPDATE links SET clicks = clicks + 1 WHERE code = ?", code);
     return { ok: true, targetUrl: link.targetUrl };
   }
@@ -436,11 +426,8 @@ export class Registry extends DurableObject {
     await this.#ready();
     if (!this.#userRow(username)) return { ok: false, error: "Usuario no encontrado" };
     const normalized = String(email || "").trim().toLowerCase();
-    if (normalized) {
-      const existing = this.#userByEmail(normalized);
-      if (existing && existing.username !== username) {
-        return { ok: false, error: "Ese correo electrónico ya está registrado por otro usuario" };
-      }
+    if (normalized && this.#userByEmail(normalized, username)) {
+      return { ok: false, error: "Ese correo electrónico ya está registrado por otro usuario." };
     }
     this.sql.exec("UPDATE users SET email = ? WHERE username = ?", normalized, username);
     return { ok: true, email: normalized };
@@ -471,73 +458,87 @@ export class Registry extends DurableObject {
   async createUser(rec) {
     await this.#ready();
     if (!this.migrated) await this.#pull("users", rec.username);
-    const mustChangeVal = rec.mustChange === false ? 0 : 1;
-    const fullNameVal = String(rec.fullName || "").trim();
-    const phoneVal = normalizePhone(rec.phone || "");
-    const emailVal = String(rec.email || "").trim().toLowerCase();
-
     let result = { ok: false, error: "Ese usuario ya existe" };
     this.ctx.storage.transactionSync(() => {
       if (this.#userRow(rec.username)) {
-        result = { ok: false, error: "Ese usuario ya existe" };
+        result = { ok: false, error: "Ese nombre de usuario ya existe." };
         return;
       }
-      if (phoneVal && this.#userByPhone(phoneVal)) {
-        result = { ok: false, error: "Ese número de celular ya está registrado por otro usuario" };
+      if (rec.email && this.#userByEmail(rec.email)) {
+        result = { ok: false, error: "Ese correo electrónico ya está registrado." };
         return;
       }
-      if (emailVal && this.#userByEmail(emailVal)) {
-        result = { ok: false, error: "Ese correo electrónico ya está registrado por otro usuario" };
+      if (rec.phone && this.#userByPhone(rec.phone)) {
+        result = { ok: false, error: "Ese número de celular ya está registrado." };
         return;
       }
+      const mustChangeVal = rec.mustChange === false ? 0 : 1;
       this.sql.exec(
         `INSERT INTO users (username, full_name, phone, email, salt, iter, hash, created_at, must_change)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        rec.username, fullNameVal, phoneVal, emailVal, rec.salt, rec.iter, rec.hash, Date.now(), mustChangeVal
+        rec.username,
+        rec.fullName || "",
+        rec.phone || "",
+        rec.email || "",
+        rec.salt,
+        rec.iter,
+        rec.hash,
+        Date.now(),
+        mustChangeVal
       );
       result = { ok: true };
     });
     return result;
   }
 
-  async registerWithShortCode(rec) {
+  async checkShortCodeForSignup(code) {
+    await this.#ready();
+    if (!this.migrated) await this.#pull("links", code);
+    const link = this.#link(code);
+    if (!link) {
+      return { ok: false, codeStatus: "not_found", error: "El código corto ingresado no existe." };
+    }
+    if (!link.active) {
+      return { ok: false, codeStatus: "inactive", error: INACTIVE_DEVICE_MSG };
+    }
+    if (link.owner) {
+      return { ok: false, codeStatus: "assigned", error: "Este código corto ya se encuentra asignado a un usuario." };
+    }
+    return { ok: true, link };
+  }
+
+  async registerUserWithShortCode(rec) {
     await this.#ready();
     if (!this.migrated) {
-      await this.#pull("users", rec.username);
       await this.#pull("links", rec.shortCode);
+      await this.#pull("users", rec.username);
     }
-    const phoneVal = normalizePhone(rec.phone || "");
-    const emailVal = String(rec.email || "").trim().toLowerCase();
-    const fullNameVal = String(rec.fullName || "").trim();
 
     let result = { ok: false, error: "No se pudo completar el registro." };
     this.ctx.storage.transactionSync(() => {
       const link = this.#link(rec.shortCode);
       if (!link) {
-        result = { ok: false, error: "El código corto ingresado no existe." };
+        result = { ok: false, codeStatus: "not_found", error: "El código corto ingresado no existe." };
         return;
       }
       if (!link.active) {
-        result = {
-          ok: false,
-          inactiveDevice: true,
-          error: `Dispositivo Inactivo. Comuníquese con el administrador del sistema ${ADMIN_CONTACT_EMAIL}.`
-        };
+        result = { ok: false, codeStatus: "inactive", error: INACTIVE_DEVICE_MSG };
         return;
       }
       if (link.owner) {
-        result = { ok: false, error: "Este código corto ya tiene un propietario asignado." };
+        result = { ok: false, codeStatus: "assigned", error: "Este código corto ya se encuentra asignado a un usuario." };
         return;
       }
+
       if (this.#userRow(rec.username)) {
         result = { ok: false, error: "Ese nombre de usuario ya está registrado." };
         return;
       }
-      if (this.#userByPhone(phoneVal)) {
+      if (this.#userByPhone(rec.phone)) {
         result = { ok: false, error: "Ese número de celular ya está registrado." };
         return;
       }
-      if (this.#userByEmail(emailVal)) {
+      if (this.#userByEmail(rec.email)) {
         result = { ok: false, error: "Ese correo electrónico ya está registrado." };
         return;
       }
@@ -546,14 +547,30 @@ export class Registry extends DurableObject {
       this.sql.exec(
         `INSERT INTO users (username, full_name, phone, email, salt, iter, hash, created_at, must_change)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`,
-        rec.username, fullNameVal, phoneVal, emailVal, rec.salt, rec.iter, rec.hash, now
+        rec.username,
+        rec.fullName,
+        rec.phone,
+        rec.email,
+        rec.salt,
+        rec.iter,
+        rec.hash,
+        now
       );
       this.sql.exec(
         "UPDATE links SET owner = ?, claimed_at = ? WHERE code = ?",
-        rec.username, now, rec.shortCode
+        rec.username,
+        now,
+        rec.shortCode
       );
-      result = { ok: true, username: rec.username, shortCode: rec.shortCode };
+
+      result = {
+        ok: true,
+        username: rec.username,
+        shortCode: rec.shortCode,
+        link: this.#link(rec.shortCode)
+      };
     });
+
     return result;
   }
 
@@ -758,19 +775,18 @@ function parseEmailOptional(input) {
   return e;
 }
 
-function parseNameOptional(input) {
-  const n = String(input || "").trim();
-  if (!n) return "";
-  if (n.length > MAX_NAME) return null;
+function parseFullName(input) {
+  const n = String(input || "").trim().replace(/\s+/g, " ");
+  if (!n || n.length < 2 || n.length > MAX_NAME) return null;
   return n;
 }
 
-function parsePhoneOptional(input) {
-  const raw = String(input || "").trim();
-  if (!raw) return "";
-  if (raw.length > MAX_PHONE || !PHONE_RE.test(raw)) return null;
-  const digits = normalizePhone(raw);
-  if (digits.replace(/\D/g, "").length < 7) return null;
+function parsePhone(input) {
+  let digits = String(input || "").replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("57")) {
+    digits = digits.slice(2);
+  }
+  if (!PHONE_RE.test(digits)) return null;
   return digits;
 }
 
@@ -836,60 +852,14 @@ async function sendResetEmailResend(env, { to, username, resetUrl }) {
 }
 
 // ============================================================
-// PÚBLICO: redirección, registro con código corto y recuperación
+// PÚBLICO: redirección, recuperación y registro con código corto
 // ============================================================
 async function redirectLookup(env, code) {
   if (!code) return fail("Falta el parámetro ?r=codigo", 400);
   if (code.length > 64) return fail("El enlace acortado no existe.", 404);
 
   const r = await registry(env).resolve(code);
-  return r.ok
-    ? json({ success: true, targetUrl: r.targetUrl })
-    : json({ success: false, error: r.error, inactiveDevice: !!r.inactiveDevice }, r.status);
-}
-
-async function handleRegisterWithCode(env, body) {
-  const shortCode = String(body.shortCode || "").trim();
-  if (!shortCode || !CODE_RE.test(shortCode)) {
-    return fail("El código corto ingresado no existe.");
-  }
-
-  const fullName = parseNameOptional(body.name ?? body.fullName);
-  if (!fullName) return fail("El nombre es obligatorio.");
-
-  const username = String(body.username || "").trim().toLowerCase();
-  if (!USERNAME_RE.test(username)) {
-    return fail("Usuario inválido: 3 a 32 caracteres (letras minúsculas, números, . _ -).");
-  }
-  if (safeEqual(username, String(env.ADMIN_USER).toLowerCase())) {
-    return fail("Ese nombre de usuario está reservado.");
-  }
-
-  const phone = parsePhoneOptional(body.phone ?? body.celular);
-  if (!phone) return fail("El celular es obligatorio y debe ser válido.");
-
-  const email = parseEmailOptional(body.email ?? body.correo);
-  if (!email) return fail("El correo electrónico es obligatorio y debe ser válido.");
-
-  const password = String(body.password || "");
-  if (!validPassword(password)) {
-    return fail("La contraseña debe tener entre 8 y 128 caracteres.");
-  }
-
-  const pwdRec = await makePasswordRecord(password);
-  const res = await registry(env).registerWithShortCode({
-    shortCode,
-    fullName,
-    username,
-    phone,
-    email,
-    ...pwdRec
-  });
-
-  if (!res.ok) {
-    return json({ success: false, error: res.error, inactiveDevice: !!res.inactiveDevice }, 200);
-  }
-  return json({ success: true, username: res.username, shortCode: res.shortCode });
+  return r.ok ? json({ success: true, targetUrl: r.targetUrl }) : fail(r.error, r.status);
 }
 
 async function requestPasswordReset(env, body) {
@@ -906,9 +876,8 @@ async function requestPasswordReset(env, body) {
     const expiresAt = Date.now() + RESET_TTL_MS;
     await reg.createResetToken(user.username, tokenHash, expiresAt);
 
-    const allowedBase = new URL(ALLOWED_RESET_BASE_URL);
-    const cleanBase = `${allowedBase.origin}${allowedBase.pathname}`;
-    const resetUrl = `${cleanBase}?reset=${encodeURIComponent(rawToken)}`;
+    // Siempre restringido al dominio permitido https://app.opinanfc.com/
+    const resetUrl = `${ALLOWED_RESET_BASE_URL}?reset=${encodeURIComponent(rawToken)}`;
 
     try {
       await sendResetEmailResend(env, {
@@ -935,6 +904,75 @@ async function resetPassword(env, body) {
   const rec = await makePasswordRecord(password);
   const res = await registry(env).consumeResetTokenAndSetPassword(tokenHash, rec);
   return res.ok ? json({ success: true, username: res.username }) : fail(res.error);
+}
+
+async function checkSignupCode(env, body) {
+  const shortCode = String(body.shortCode || "").trim();
+  if (!shortCode || !CODE_RE.test(shortCode)) {
+    return fail("El código corto ingresado no existe.");
+  }
+  const r = await registry(env).checkShortCodeForSignup(shortCode);
+  return r.ok
+    ? json({ success: true, shortCode })
+    : json({ success: false, codeStatus: r.codeStatus || "invalid", error: r.error });
+}
+
+async function publicRegister(env, body) {
+  const shortCode = String(body.shortCode || "").trim();
+  if (!shortCode || !CODE_RE.test(shortCode)) {
+    return fail("El código corto ingresado no existe.");
+  }
+
+  const fullName = parseFullName(body.fullName);
+  if (!fullName) {
+    return fail("El nombre completo es obligatorio (entre 2 y 120 caracteres).");
+  }
+
+  const username = String(body.username || "").trim().toLowerCase();
+  if (!USERNAME_RE.test(username)) {
+    return fail("Usuario inválido: 3 a 32 caracteres (letras minúsculas, números, . _ -).");
+  }
+  if (safeEqual(username, String(env.ADMIN_USER).toLowerCase())) {
+    return fail("Ese nombre de usuario está reservado.");
+  }
+
+  const phone = parsePhone(body.phone);
+  if (!phone) {
+    return fail("El celular es obligatorio y debe tener 10 dígitos iniciando en 3 (ej. 3001234567).");
+  }
+
+  const email = parseEmailOptional(body.email);
+  if (!email) {
+    return fail("El correo electrónico es obligatorio y debe ser válido.");
+  }
+
+  if (!validPassword(body.password)) {
+    return fail("La contraseña debe tener entre 8 y 128 caracteres.");
+  }
+
+  const pwdRec = await makePasswordRecord(body.password);
+  const res = await registry(env).registerUserWithShortCode({
+    shortCode,
+    fullName,
+    username,
+    phone,
+    email,
+    ...pwdRec
+  });
+
+  if (!res.ok) {
+    return json({ success: false, codeStatus: res.codeStatus, error: res.error });
+  }
+
+  const token = await makeToken(env, res.username, "user", 0);
+  return json({
+    success: true,
+    token,
+    role: "user",
+    username: res.username,
+    shortCode: res.shortCode,
+    mustChange: false
+  });
 }
 
 // ============================================================
@@ -1051,7 +1089,7 @@ async function adminDelete(env, body) {
 }
 
 // ============================================================
-// ADMIN: usuarios (individual y CSV masivo)
+// ADMIN: usuarios
 // ============================================================
 async function usersList(env) {
   return json({ success: true, data: await registry(env).listUsers() });
@@ -1065,11 +1103,14 @@ async function userCreate(env, body) {
   if (safeEqual(username, String(env.ADMIN_USER).toLowerCase())) return fail("Ese nombre de usuario está reservado");
   if (!validPassword(body.password)) return fail("La contraseña debe tener entre 8 y 128 caracteres");
 
-  const fullName = parseNameOptional(body.name ?? body.fullName);
-  if (fullName === null) return fail(`El nombre no puede superar ${MAX_NAME} caracteres`);
+  const fullName = String(body.fullName ?? "").trim().replace(/\s+/g, " ");
+  if (fullName.length > MAX_NAME) return fail(`El nombre no puede superar ${MAX_NAME} caracteres`);
 
-  const phone = parsePhoneOptional(body.phone ?? body.celular);
-  if (phone === null) return fail("El número de celular no es válido");
+  let phone = "";
+  if (String(body.phone ?? "").trim() !== "") {
+    phone = parsePhone(body.phone);
+    if (!phone) return fail("Celular inválido: debe tener 10 dígitos iniciando en 3 (ej. 3001234567)");
+  }
 
   const email = parseEmailOptional(body.email);
   if (email === null) return fail("El correo electrónico no es válido");
@@ -1079,62 +1120,61 @@ async function userCreate(env, body) {
     fullName,
     phone,
     email,
-    mustChange: true,
+    mustChange: body.mustChange === false ? false : true,
     ...(await makePasswordRecord(body.password))
   });
-  return r.ok ? json({ success: true, username, email }) : fail(r.error);
+  return r.ok ? json({ success: true, username, fullName, phone, email }) : fail(r.error);
 }
 
-async function userCreateBulk(env, body) {
+async function usersCreateBulk(env, body) {
   if (!Array.isArray(body.rows) || body.rows.length === 0) return fail("No hay filas para importar");
   if (body.rows.length > MAX_BULK_ROWS) return fail(`Máximo ${MAX_BULK_ROWS} filas por petición`);
 
   const reg = registry(env);
   const failed = [];
   let created = 0;
-  const adminLower = String(env.ADMIN_USER).toLowerCase();
 
   for (let i = 0; i < body.rows.length; i++) {
     const raw = body.rows[i] || {};
     const line = Number.isFinite(raw.line) ? raw.line : i + 1;
 
-    const fullName = parseNameOptional(raw.name ?? raw.fullName);
+    const fullName = parseFullName(raw.fullName);
     if (!fullName) {
-      failed.push({ line, error: "El nombre es obligatorio" });
+      failed.push({ line, error: "Nombre obligatorio (2 a 120 caracteres)" });
       continue;
     }
 
     const username = String(raw.username || "").trim().toLowerCase();
     if (!USERNAME_RE.test(username)) {
-      failed.push({ line, error: "Usuario inválido (3-32: a-z, 0-9, . _ -)" });
+      failed.push({ line, error: "Usuario inválido (3 a 32 caracteres: a-z, 0-9, . _ -)" });
       continue;
     }
-    if (safeEqual(username, adminLower)) {
+    if (safeEqual(username, String(env.ADMIN_USER).toLowerCase())) {
       failed.push({ line, error: "Ese nombre de usuario está reservado" });
       continue;
     }
 
     const email = parseEmailOptional(raw.email);
     if (!email) {
-      failed.push({ line, error: "El correo electrónico es obligatorio y debe ser válido" });
+      failed.push({ line, error: "Correo electrónico obligatorio o no válido" });
       continue;
     }
 
-    const phone = parsePhoneOptional(raw.phone ?? raw.celular);
+    const phone = parsePhone(raw.phone);
     if (!phone) {
-      failed.push({ line, error: "El celular es obligatorio y debe ser válido" });
+      failed.push({ line, error: "Celular obligatorio (10 dígitos iniciando en 3)" });
       continue;
     }
 
-    const rawPass = String(raw.password ?? "").trim();
-    const finalPass = rawPass || randomTempPassword(12);
-    if (!validPassword(finalPass)) {
+    const rawPwd = String(raw.password ?? "").trim();
+    const pwdToUse = rawPwd ? rawPwd : randomTempPassword(12);
+    if (!validPassword(pwdToUse)) {
       failed.push({ line, error: "La contraseña debe tener entre 8 y 128 caracteres" });
       continue;
     }
 
-    const pwdRec = await makePasswordRecord(finalPass);
-    const res = await reg.createUser({
+    const pwdRec = await makePasswordRecord(pwdToUse);
+    const r = await reg.createUser({
       username,
       fullName,
       phone,
@@ -1142,8 +1182,12 @@ async function userCreateBulk(env, body) {
       mustChange: true,
       ...pwdRec
     });
-    if (res.ok) created++;
-    else failed.push({ line, error: res.error });
+
+    if (r.ok) {
+      created++;
+    } else {
+      failed.push({ line, error: r.error || "No se pudo crear el usuario" });
+    }
   }
 
   failed.sort((a, b) => a.line - b.line);
@@ -1177,14 +1221,20 @@ async function userDelete(env, body) {
 async function myLinks(env, body, auth) {
   const reg = registry(env);
   const [data, userRec] = await Promise.all([reg.myLinks(auth.username), reg.getUser(auth.username)]);
-  return json({ success: true, data, email: userRec ? userRec.email : "" });
+  return json({
+    success: true,
+    data,
+    email: userRec ? userRec.email : "",
+    fullName: userRec ? userRec.fullName : "",
+    phone: userRec ? userRec.phone : ""
+  });
 }
 
 async function updateOwnEmail(env, body, auth) {
   const email = parseEmailOptional(body.email);
   if (email === null || !email) return fail("Ingresa un correo electrónico válido");
   const saved = await registry(env).setUserEmail(auth.username, email);
-  return !saved.ok ? fail(saved.error) : json({ success: true, email: saved.email });
+  return !saved.ok ? fail(saved.error, saved.error === "Usuario no encontrado" ? 401 : 200) : json({ success: true, email: saved.email });
 }
 
 async function availableLinks(env) {
@@ -1222,27 +1272,27 @@ async function changeOwnPassword(env, body, auth) {
 // ============================================================
 const ROUTES = {
   // Administrador
-  migrate:          { roles: ["admin"], fn: adminMigrate },
-  list:             { roles: ["admin"], fn: adminList },
-  create:           { roles: ["admin"], fn: adminCreate },
-  create_bulk:      { roles: ["admin"], fn: adminCreateBulk },
-  update:           { roles: ["admin"], fn: adminUpdate },
-  set_active:       { roles: ["admin"], fn: adminSetActive },
-  set_owner:        { roles: ["admin"], fn: adminSetOwner },
-  delete:           { roles: ["admin"], fn: adminDelete },
-  users_list:       { roles: ["admin"], fn: usersList },
-  user_create:      { roles: ["admin"], fn: userCreate },
-  user_create_bulk: { roles: ["admin"], fn: userCreateBulk },
-  user_update_email:{ roles: ["admin"], fn: userUpdateEmail },
-  user_password:    { roles: ["admin"], fn: userSetPassword },
-  user_delete:      { roles: ["admin"], fn: userDelete },
+  migrate:           { roles: ["admin"], fn: adminMigrate },
+  list:              { roles: ["admin"], fn: adminList },
+  create:            { roles: ["admin"], fn: adminCreate },
+  create_bulk:       { roles: ["admin"], fn: adminCreateBulk },
+  update:            { roles: ["admin"], fn: adminUpdate },
+  set_active:        { roles: ["admin"], fn: adminSetActive },
+  set_owner:         { roles: ["admin"], fn: adminSetOwner },
+  delete:            { roles: ["admin"], fn: adminDelete },
+  users_list:        { roles: ["admin"], fn: usersList },
+  user_create:       { roles: ["admin"], fn: userCreate },
+  users_create_bulk: { roles: ["admin"], fn: usersCreateBulk },
+  user_update_email: { roles: ["admin"], fn: userUpdateEmail },
+  user_password:     { roles: ["admin"], fn: userSetPassword },
+  user_delete:       { roles: ["admin"], fn: userDelete },
   // Usuario
-  my_links:         { roles: ["user"], fn: myLinks },
-  update_email:     { roles: ["user"], fn: updateOwnEmail },
-  available:        { roles: ["user"], fn: availableLinks },
-  claim:            { roles: ["user"], fn: claimLink },
-  update_url:       { roles: ["user"], fn: updateOwnUrl },
-  change_password:  { roles: ["user"], fn: changeOwnPassword }
+  my_links:          { roles: ["user"], fn: myLinks },
+  update_email:      { roles: ["user"], fn: updateOwnEmail },
+  available:         { roles: ["user"], fn: availableLinks },
+  claim:             { roles: ["user"], fn: claimLink },
+  update_url:        { roles: ["user"], fn: updateOwnUrl },
+  change_password:   { roles: ["user"], fn: changeOwnPassword }
 };
 
 // ---------- Entrada principal ----------
@@ -1276,14 +1326,17 @@ export default {
         const ip = request.headers.get("CF-Connecting-IP") || "unknown";
         return await handleLogin(env, body, ip);
       }
-      if (body.action === "register_with_code") {
-        return await handleRegisterWithCode(env, body);
-      }
       if (body.action === "request_password_reset") {
         return await requestPasswordReset(env, body);
       }
       if (body.action === "reset_password") {
         return await resetPassword(env, body);
+      }
+      if (body.action === "check_signup_code") {
+        return await checkSignupCode(env, body);
+      }
+      if (body.action === "register_user") {
+        return await publicRegister(env, body);
       }
 
       const auth = await authenticate(env, body.token);
